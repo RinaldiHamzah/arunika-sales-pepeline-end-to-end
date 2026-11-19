@@ -8,9 +8,24 @@ Panduan ini ditujukan bagi operator dan developer. Jika layanan belum aktif, mul
 
 ## Menyalakan service
 
-Jalankan `docker compose up -d --build`, kemudian pastikan layanan aktif dengan `docker compose ps`.
+Jalankan service aplikasi dan migrasi skema tanpa memulai ETL:
 
-Service yang diharapkan sehat adalah `postgres`, `dashboard`, `airflow-dag-processor`, `airflow-scheduler`, dan `airflow-webserver`. `pipeline`, `airflow-init`, dan `airflow-db-bootstrap` dapat berstatus `Exited 0` karena memang berjalan satu kali.
+```powershell
+docker compose up -d --build
+docker compose ps -a
+```
+
+Perintah ini menjalankan PostgreSQL, migrasi skema aplikasi, Dashboard, dan Airflow. Service `pipeline` berada pada profile `jobs`, sehingga tidak berjalan otomatis saat stack dinyalakan. Ini mencegah deploy atau restart service tanpa sengaja memproses file sumber ke warehouse. `app-db-migrate`, `airflow-init`, dan `airflow-db-bootstrap` dapat berstatus `Exited (0)` setelah tugasnya selesai.
+
+Service yang diharapkan sehat adalah `postgres`, `dashboard`, `airflow-dag-processor`, `airflow-scheduler`, dan `airflow-webserver`.
+
+Untuk menjalankan ETL secara eksplisit dari Docker setelah memeriksa file sumber:
+
+```powershell
+docker compose --profile jobs run --rm pipeline
+```
+
+Perintah tersebut menulis hasil ke database aplikasi. Alternatifnya, jalankan dari Dashboard atau tunggu jadwal Airflow.
 
 ## Menjalankan dan memeriksa pipeline
 
@@ -109,7 +124,7 @@ Jangan menghapus fact atau volume PostgreSQL sebagai langkah awal pemulihan.
 
 DAG `ecommerce_sales_pipeline` didefinisikan di `airflow/orchestration.py` dan dijadwalkan setiap hari pukul 13.00 WIB. Jadwal dan status aktif DAG diatur melalui Airflow.
 
-Jika file DAG atau Docker Compose berubah, jalankan `docker compose up -d --force-recreate airflow-dag-processor airflow-scheduler airflow-webserver`.
+Jika file DAG atau Docker Compose berubah, terapkan konfigurasi dengan `docker compose up -d --build airflow-dag-processor airflow-scheduler airflow-webserver`. Perubahan kode Python pipeline memerlukan build ulang service aplikasi yang mengemas kode; jangan sertakan service `pipeline` kecuali memang ingin menjalankan ETL.
 
 Periksa Airflow di `http://127.0.0.1:8080` dan health endpoint di `http://127.0.0.1:8080/api/v2/monitor/health`.
 
@@ -124,6 +139,14 @@ Laporan email menggunakan pengaturan SMTP di `.env`. Jika Gmail menolak koneksi 
 Laporan sukses merangkum hasil run yang bersangkutan. Jika ada data baru atau perubahan, laporan memuat jumlah transaksi yang masuk ke Raw Layer, hasil pemeriksaan kualitas, jumlah data yang lolos ke staging, dan fact yang ditulis. Jika sumber tidak berubah, metrik pemrosesan bernilai `0`. Hasil pemeriksaan kualitas dari run lama tidak disalin ke laporan baru.
 
 `ALERT_WEBHOOK_URL` bersifat opsional untuk notifikasi kegagalan melalui webhook.
+
+Verifikasi koneksi email secara terpisah dari ETL: periksa bahwa container dapat me-resolve `SMTP_HOST`, lalu kirim satu laporan uji bertanda jelas melalui konfigurasi penerima yang sudah ada. `pipeline_email_sent` membuktikan SMTP menerima pesan, bukan bahwa pesan sudah masuk inbox (filter spam/delivery tetap dikelola penyedia email).
+
+## Batas rekonsiliasi sumber
+
+Tanpa `data/source/source_manifest.json`, semua CSV diproses sebagai batch incremental. Baris yang hilang dari file tidak menonaktifkan fact. Rekonsiliasi penghilangan hanya aktif jika sumber secara eksplisit mendeklarasikan `FULL_SNAPSHOT`, scope `ALL_HISTORY`, timestamp berzona waktu, dan kelengkapan `COMPLETE`; uji skenario ini pada database terisolasi sebelum menggunakannya pada sumber bisnis.
+
+Data sample di `data/source` bukan bukti transaksi operasional. Event ber-ID `RET-DEMO-*` dan nilai refund terkait bersifat simulasi; tandai dashboard/KPI sebagai demo sampai diganti dengan data aktual yang otoritatif.
 
 ## Migration dan deployment
 

@@ -20,9 +20,26 @@ services:
       timeout: 5s
       retries: 10
 
+  app-db-migrate:
+    build: .
+    command: alembic upgrade head
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-ecommerce_sales}
+      POSTGRES_USER: ${POSTGRES_USER:-ecommerce_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      APP_TIMEZONE: ${APP_TIMEZONE:-Asia/Jakarta}
+      TZ: ${APP_TIMEZONE:-Asia/Jakarta}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
   pipeline:
     build: .
     command: bash -c "alembic upgrade head && python -m pipeline.runner"
+    profiles: ["jobs"]
     environment:
       POSTGRES_HOST: postgres
       POSTGRES_PORT: 5432
@@ -40,8 +57,8 @@ services:
       PIPELINE_REPORT_RECIPIENTS: ${PIPELINE_REPORT_RECIPIENTS:-}
       PIPELINE_LOG_FILE: /app/logs/pipeline.log
     depends_on:
-      postgres:
-        condition: service_healthy
+      app-db-migrate:
+        condition: service_completed_successfully
     volumes:
       - ./data/source:/app/data/source:ro
       - ./logs/pipeline.log:/app/logs/pipeline.log
@@ -76,7 +93,7 @@ services:
       timeout: 5s
       retries: 5
     depends_on:
-      pipeline:
+      app-db-migrate:
         condition: service_completed_successfully
     volumes:
       # Samakan template dan aset antarmuka dengan lingkungan pengembangan lokal.
@@ -163,6 +180,8 @@ services:
     depends_on:
       airflow-init:
         condition: service_completed_successfully
+      app-db-migrate:
+        condition: service_completed_successfully
     restart: unless-stopped
 
   airflow-scheduler:
@@ -203,6 +222,8 @@ services:
       - ./logs/pipeline.log:/app/logs/pipeline.log
     depends_on:
       airflow-init:
+        condition: service_completed_successfully
+      app-db-migrate:
         condition: service_completed_successfully
     restart: unless-stopped
 
@@ -262,6 +283,8 @@ services:
       POSTGRES_DB: ecommerce_sales_test
       POSTGRES_USER: ecommerce_test_user
       POSTGRES_PASSWORD: ${POSTGRES_TEST_PASSWORD:-test_password}
+    ports:
+      - "127.0.0.1:5543:5432"
     volumes:
       - ./database/schema:/docker-entrypoint-initdb.d:ro
     healthcheck:
@@ -269,6 +292,41 @@ services:
       interval: 5s
       timeout: 5s
       retries: 12
+    restart: "no"
+
+  test-db-migrate:
+    build: .
+    profiles: ["test"]
+    command: alembic upgrade head
+    environment:
+      DATABASE_URL: postgresql+psycopg://ecommerce_test_user:${POSTGRES_TEST_PASSWORD:-test_password}@postgres-test:5432/ecommerce_sales_test
+      APP_TIMEZONE: ${APP_TIMEZONE:-Asia/Jakarta}
+    depends_on:
+      postgres-test:
+        condition: service_healthy
+    restart: "no"
+
+  dashboard-test:
+    build: .
+    profiles: ["test"]
+    command: waitress-serve --listen=0.0.0.0:8501 dashboard.app:app
+    environment:
+      POSTGRES_HOST: postgres-test
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ecommerce_sales_test
+      POSTGRES_USER: ecommerce_test_user
+      POSTGRES_PASSWORD: ${POSTGRES_TEST_PASSWORD:-test_password}
+      DASHBOARD_ADMIN_TOKEN: isolated-dashboard-test-only
+      APP_TIMEZONE: ${APP_TIMEZONE:-Asia/Jakarta}
+      PIPELINE_SOURCE_DIR: /app/test-source
+      PIPELINE_LOG_FILE: /app/logs/dashboard-test-pipeline.log
+    ports:
+      - "127.0.0.1:8502:8501"
+    depends_on:
+      test-db-migrate:
+        condition: service_completed_successfully
+    volumes:
+      - ./.test_runtime/dashboard-source:/app/test-source
     restart: "no"
 
   integration-tests:

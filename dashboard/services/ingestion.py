@@ -13,7 +13,9 @@ from pipeline.promotions import PROMO_MASTER_COLUMNS
 from pipeline.returns import RETURN_COLUMNS, RETURN_SOURCE_FILE
 from pipeline.validation.contracts import RAW_COLUMNS, SOURCE_SPECS, required_raw_columns
 
-SOURCE_DIR = Path(__file__).resolve().parents[2] / "data" / "source"
+SOURCE_DIR = Path(
+    os.getenv("PIPELINE_SOURCE_DIR", str(Path(__file__).resolve().parents[2] / "data" / "source"))
+)
 SOURCE_FILES = {
     "shopee": "shopee.csv",
     "tokopedia": "tokopedia.csv",

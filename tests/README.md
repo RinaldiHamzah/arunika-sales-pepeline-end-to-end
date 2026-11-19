@@ -58,10 +58,25 @@ Ganti nama modul sesuai kelompok yang ingin diperiksa. `tests/conftest.py` memak
 | `test_dashboard_ingestion.py` | Kontrak upload CSV dari dashboard dan penanganan kegagalan upload. |
 | `test_reporting.py`, `test_alerts.py` | Ringkasan run, kualitas data, log, serta isi email laporan. |
 | `test_analysis_format.py`, `test_database_bootstrap.py`, `test_source_manifest.py` | Format analisis, urutan/bootstrap database, dan deklarasi sumber/snapshot. |
-| `test_integration_postgres.py` | Penerimaan end-to-end terhadap PostgreSQL terisolasi: migrasi, pipeline incremental, audit, dashboard/API, retur, KPI, dan integrasi orkestrasi. Tes ini bertanda `integration` dan tidak dijalankan oleh tes standar. |
+| `test_integration_postgres.py` | Penerimaan end-to-end terhadap PostgreSQL terisolasi: migrasi, pipeline incremental, upload batch melalui endpoint Dashboard lalu run, verifikasi Raw/Staging/Warehouse dan riwayat, retur, KPI, serta integrasi orkestrasi. File sumber uji dibuat di direktori sementara; database aplikasi utama tidak digunakan. Tes ini bertanda `integration` dan tidak dijalankan oleh tes standar. |
 
 ## Catatan keamanan tes integrasi
 
 `python tests/main.py --integration` menggunakan profil Docker `test` dan database `ecommerce_sales_test`, bukan database operasional `ecommerce_sales`. Tes integrasi memiliki pemeriksaan environment agar tidak berjalan jika koneksi bukan ke database uji yang secara eksplisit diizinkan. Jangan mengubah `DATABASE_URL` ke database produksi untuk menjalankan tes.
+
+### Uji browser live dengan backend dan PostgreSQL terisolasi
+
+Uji ini mengunggah satu baris Website melalui UI, menekan **Jalankan**, lalu memeriksa status sukses dan riwayat melalui Dashboard yang benar-benar terhubung ke `ecommerce_sales_test`. Dashboard test hanya mengakses `.test_runtime/dashboard-source`; data sumber utama tidak dipasang ke service tersebut.
+
+```powershell
+New-Item -ItemType Directory -Force .test_runtime/dashboard-source | Out-Null
+Copy-Item data/source/*.csv .test_runtime/dashboard-source/
+docker compose --profile test up -d --build dashboard-test
+node dashboard/tests/live_browser_smoke.mjs
+docker compose --profile test exec -T postgres-test psql -U ecommerce_test_user -d ecommerce_sales_test -c "SELECT status, extracted_records, validated_records, rejected_records, loaded_records FROM audit.pipeline_runs ORDER BY started_at DESC LIMIT 1; SELECT COUNT(*) AS staged_sales FROM staging.stg_sales; SELECT COUNT(*) AS fact_sales FROM warehouse.fact_sales;"
+docker compose --profile test stop dashboard-test
+```
+
+Tes memerlukan Chrome atau Edge (`BROWSER_PATH` dapat menunjuk executable browser). Token admin hanya untuk tes dan Dashboard terikat ke loopback port `8502`. Data `RET-DEMO-*` tetap simulasi, bukan bukti transaksi aktual.
 
 Jika tes gagal, runner berhenti pada langkah pertama yang gagal dan mengembalikan exit code bukan nol. Simpan output tes beserta nama tes yang gagal saat meninjau regresi.

@@ -865,7 +865,15 @@ Dari folder utama proyek, jalankan:
 docker compose up -d --build
 ```
 
-Perintah ini mengunduh kebutuhan proyek dan menyalakan aplikasi. Saat pertama kali dijalankan, proyek juga menyiapkan database, membuat atau memperbarui tabel, lalu membaca file CSV awal. Langkah-langkah tersebut berjalan otomatis; Anda tidak perlu menjalankannya satu per satu.
+Perintah ini mengunduh kebutuhan proyek dan menyalakan aplikasi. Service migrasi menyiapkan atau memperbarui skema database. ETL tidak dijalankan otomatis saat stack dinyalakan; service `pipeline` tersedia melalui profile `jobs` agar pemuatan CSV ke warehouse menjadi tindakan eksplisit.
+
+Setelah memeriksa CSV sumber, jalankan ETL pertama secara manual bila diperlukan:
+
+```powershell
+docker compose --profile jobs run --rm pipeline
+```
+
+Anda juga dapat memulai run dari Dashboard atau Airflow. Ketiganya memakai runner pipeline yang sama.
 
 Periksa apakah aplikasi sudah siap:
 

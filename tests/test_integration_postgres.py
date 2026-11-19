@@ -5,7 +5,6 @@ import json
 import os
 import shutil
 import tempfile
-import time
 from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
@@ -866,28 +865,83 @@ def test_full_pipeline_and_incremental_acceptance(monkeypatch):
     assert resolved_return.resolved_at is not None
     assert resolved_return.resolved_run_id == resolved_return_run
 
-    # Exercise the real dashboard worker launcher against this isolated DB,
-    # then run the same source snapshot through Airflow's shared runner task.
+    # Exercise the real upload and run APIs against the isolated database and
+    # temporary source directory; do not write test rows into repository data.
+    from io import BytesIO, StringIO
+
+    from dashboard import routes
+    from dashboard.services import ingestion
+
+    website_path = source_dir / "website.csv"
+    with website_path.open(newline="", encoding="utf-8") as file:
+        website_rows = list(csv.DictReader(file))
+        website_fields = list(website_rows[0])
+    upload_row = dict(next(row for row in website_rows if row["status"].upper() == "COMPLETED"))
+    uploaded_order_id = f"WEB-UI-{uuid4().hex[:12].upper()}"
+    upload_row.update({
+        "invoice_no": uploaded_order_id,
+        "line_item_no": "1",
+        "created_at": "2026-12-30T12:00:00",
+        "quantity": "1",
+        "discount_amount": "0.00",
+        "promo_code": "",
+        "status": "completed",
+    })
+    upload_row["total_amount"] = upload_row["unit_price"]
+    upload_csv = StringIO()
+    upload_writer = csv.DictWriter(upload_csv, fieldnames=website_fields)
+    upload_writer.writeheader()
+    upload_writer.writerow(upload_row)
+    with engine.connect() as connection:
+        before_ui_run = _counts(connection)
+    upload_response = client.post(
+        "/api/ingestion/upload",
+        headers=headers,
+        data={"source": "website", "file": (BytesIO(upload_csv.getvalue().encode()), "website-ui-batch.csv")},
+    )
+    assert upload_response.status_code == 201, upload_response.get_json()
+    assert upload_response.get_json()["rows_appended"] == 1
+
+    def run_isolated_dashboard_worker(run_id):
+        run(source_dir, reserved_run_id=run_id)
+        return SimpleNamespace(pid=12345)
+
+    monkeypatch.setattr(routes, "_launch_pipeline_worker", run_isolated_dashboard_worker)
     dashboard_run = client.post("/api/pipeline/run", headers=headers)
     assert dashboard_run.status_code == 202, dashboard_run.get_json()
     dashboard_run_id = dashboard_run.get_json()["run_id"]
-    deadline = time.monotonic() + 90
-    dashboard_result = None
-    while time.monotonic() < deadline:
-        progress = client.get(
-            f"/api/pipeline/progress?run_id={dashboard_run_id}", headers=headers
-        )
-        assert progress.status_code == 200, progress.get_json()
-        dashboard_result = progress.get_json()["run"]
-        if dashboard_result["status"] in {"SUCCESS", "FAILED", "PARTIAL_SUCCESS"}:
-            break
-        time.sleep(0.25)
-    assert dashboard_result is not None
+    progress = client.get(
+        f"/api/pipeline/progress?run_id={dashboard_run_id}", headers=headers
+    )
+    assert progress.status_code == 200, progress.get_json()
+    dashboard_result = progress.get_json()["run"]
     assert dashboard_result["status"] == "SUCCESS", dashboard_result
+    assert dashboard_result["extracted_records"] == 1
+    with engine.connect() as connection:
+        after_ui_run = _counts(connection)
+        uploaded_fact = connection.execute(text("""
+            SELECT COUNT(*) FROM warehouse.fact_sales
+            WHERE source_name='WEBSITE' AND source_order_id=:order_id AND source_line_number=1
+        """), {"order_id": uploaded_order_id}).scalar_one()
+        audit_status = connection.execute(text("""
+            SELECT status FROM audit.pipeline_runs WHERE run_id=:run_id
+        """), {"run_id": dashboard_run_id}).scalar_one()
+    assert after_ui_run["raw"] == before_ui_run["raw"] + 1
+    assert after_ui_run["staging"] == before_ui_run["staging"] + 1
+    assert after_ui_run["facts"] == before_ui_run["facts"] + 1
+    assert uploaded_fact == 1
+    assert audit_status == "SUCCESS"
+    operations = client.get("/api/admin/operations", headers=headers).get_json()
+    assert any(item["run_id"] == dashboard_run_id for item in operations["recent_runs"])
+    dashboard_data = client.get("/api/dashboard?start=2026-12-30&end=2026-12-30").get_json()
+    assert any(row.get("order_id") == uploaded_order_id for row in dashboard_data["rows"])
 
     # Airflow is supported through its Linux container runtime; local Windows
     # Python has no supported Airflow SDK import path.
     if os.name != "nt":
+        from pipeline import runner as pipeline_runner
+
+        monkeypatch.setattr(pipeline_runner, "SOURCE_DIR", source_dir)
         from airflow.orchestration import run_pipeline_task
 
         airflow_run_id = run_pipeline_task(

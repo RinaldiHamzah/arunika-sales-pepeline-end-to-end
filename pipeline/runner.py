@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from datetime import datetime
 from pathlib import Path
 from time import perf_counter
@@ -47,7 +48,9 @@ from pipeline.validation.data_quality import run_quality
 # melalui ``python -m pipeline.runner``. Cara kedua mengatur ``__name__`` menjadi
 # ``__main__``; nama yang tetap memastikan log masuk ke pipeline.log.
 LOGGER = get_logger("pipeline.runner")
-SOURCE_DIR = Path(__file__).resolve().parents[1] / "data" / "source"
+SOURCE_DIR = Path(
+    os.getenv("PIPELINE_SOURCE_DIR", str(Path(__file__).resolve().parents[1] / "data" / "source"))
+)
 APP_TIMEZONE = ZoneInfo(settings.app_timezone)
 
 RAW_TRANSACTION_COUNT = text("""

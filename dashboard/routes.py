@@ -32,6 +32,16 @@ def _engine():
     return current_app.extensions["warehouse_engine"]
 
 
+def _launch_pipeline_worker(run_id):
+    """Jalankan worker ETL terpisah dengan ID run yang sudah dicadangkan."""
+    return subprocess.Popen(
+        [sys.executable, "-m", "pipeline.runner", "--run-id", str(run_id)],
+        cwd=Path(__file__).resolve().parents[1],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+
+
 def _admin_error():
     configured = settings.dashboard_admin_token
     supplied = request.headers.get("X-Admin-Token", "")
@@ -86,12 +96,7 @@ def run_pipeline():
     try:
         with _engine().begin() as connection:
             run_id = reserve_run(connection, settings.pipeline_name)
-        process = subprocess.Popen(
-            [sys.executable, "-m", "pipeline.runner", "--run-id", str(run_id)],
-            cwd=Path(__file__).resolve().parents[1],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
+        process = _launch_pipeline_worker(run_id)
         return jsonify({"status": "started", "process_id": process.pid, "run_id": str(run_id)}), 202
     except PipelineBusyError:
         with _engine().connect() as connection:

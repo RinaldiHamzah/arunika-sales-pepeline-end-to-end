@@ -131,12 +131,13 @@ Ecommerce Sales/
 
 ## Service Docker
 
-`docker compose up -d --build` menyiapkan service berikut:
+`docker compose up -d --build` menyiapkan service berikut tanpa menjalankan ETL otomatis. Migrasi skema aplikasi berjalan sebagai tugas satu kali; service `pipeline` hanya dijalankan secara eksplisit dengan profile `jobs`.
 
 | Service | Fungsi | Akses lokal |
 | --- | --- | --- |
 | `postgres` | Database warehouse dan audit | `127.0.0.1:5433` |
-| `pipeline` | Migration dan run pipeline awal | Internal Docker |
+| `app-db-migrate` | Menerapkan migrasi skema aplikasi | Internal Docker; tugas satu kali |
+| `pipeline` | Menjalankan ETL sesuai permintaan | Profile `jobs`; tidak otomatis |
 | `dashboard` | Dashboard Flask untuk analitik dan operasi | `http://127.0.0.1:8501` |
 | `airflow-webserver` | UI dan API Airflow | `http://127.0.0.1:8080` |
 | `airflow-scheduler` | Menjalankan task sesuai jadwal | Internal Docker |
@@ -166,7 +167,7 @@ Python lokal dapat digunakan untuk menjalankan pengujian dan skrip pemeriksaan t
 
 2. Isi nilai password dan secret di `.env`. Jangan commit file tersebut.
 
-3. Jalankan seluruh service.
+3. Jalankan service aplikasi. Langkah ini menyiapkan database dan skema, tetapi tidak memuat CSV ke warehouse.
 
    ```powershell
    docker compose up -d --build
@@ -178,12 +179,18 @@ Python lokal dapat digunakan untuk menjalankan pengujian dan skrip pemeriksaan t
    docker compose ps
    ```
 
-5. Buka aplikasi:
+5. Setelah memeriksa file sumber, jalankan ETL pertama secara eksplisit jika diinginkan:
+
+   ```powershell
+   docker compose --profile jobs run --rm pipeline
+   ```
+
+6. Buka aplikasi:
 
    - Dashboard: `http://127.0.0.1:8501`
    - Airflow: `http://127.0.0.1:8080`
 
-6. Hentikan service jika sudah selesai.
+7. Hentikan service jika sudah selesai.
 
    ```powershell
    docker compose down
@@ -328,16 +335,15 @@ SQL dalam `database/schema/` digunakan saat volume PostgreSQL baru dibuat. Untuk
 
 - Grain `fact_sales` adalah satu baris item pada satu transaksi source. Satu order dapat memuat 1 hingga N item, termasuk SKU yang sama pada nomor item berbeda.
 - Business key transaksi memakai `(source_name, source_order_id, source_line_number)`. Nomor item berasal dari kolom native setiap source dan wajib integer positif; `source_record_hash` hanya mendeteksi perubahan isi. CSV contoh menyediakan pesanan 1, 2, 3, 5, dan 10 item serta pesanan acak 1–10 item.
-- Penjualan bersih dashboard adalah `net_amount` dengan status `COMPLETED` saja.
-- `Gross Order Value` adalah `gross_amount` semua status; `Gross Sales Eligible` memasukkan `COMPLETED` dan `RETURNED`, tetapi mengecualikan `CANCELLED`.
-- `Sales After Discount` mengurangi diskon dari gross eligible. `Net Sales After Refund` mengurangi hanya refund berstatus `PROCESSED`, setelah refund diagregasikan pada grain sales line.
-- Unit Return Rate = unit retur `APPROVED`/`PROCESSED` ÷ unit eligible; Order Return Rate dan Order-Line Return Rate tersedia terpisah.
+- `Gross Order Value` menjumlahkan `gross_amount` semua status; `Gross Sales Eligible` hanya memasukkan status `COMPLETED` dan `RETURNED`, bukan `CANCELLED`.
+- `Sales After Discount` = gross eligible − diskon item. `Net Sales After Refund` = Sales After Discount − refund berstatus `PROCESSED`; refund pending/gagal tidak mengurangi net. Sales berstatus `RETURNED` tetap menyimpan gross/net item asal dan koreksinya dicatat melalui event retur, bukan dengan mengurangi penjualan dua kali.
+- `Unit Return Rate` = unit retur berstatus `APPROVED`/`PROCESSED` ÷ unit eligible. Dashboard juga menyediakan `Order Return Rate` dan `Order-Line Return Rate`; jangan menyebutnya hanya “Return Rate” tanpa menyebut basisnya.
 - CSV lama tanpa kolom diskon tetap didukung; kolom hilang atau kosong diperlakukan sebagai diskon nol, sehingga metrik diskon hanya selengkap data yang dilaporkan sumber.
 - Kode promo dan diskon aktual ada pada setiap baris item di CSV kanal; jika sumber memberi diskon order, alokasi dilakukan sebelum upload dan jumlahnya harus tetap sama dengan diskon order.
 - Kode promo pada tiap baris kanal dipetakan ke `promo_master.csv`; nilai `discount_amount` harus sudah berada pada grain item dan tidak boleh dihitung ulang dari aturan master.
 - Tanpa `data/source/source_manifest.json`, sumber dianggap batch incremental dan baris yang hilang tidak dinonaktifkan. Rekonsiliasi hanya berlaku untuk `FULL_SNAPSHOT`, scope `ALL_HISTORY`, timestamp berzona waktu, dan `COMPLETE`; fact hilang di-soft-deactivate, tidak dihapus.
 - Koreksi dengan business key sama dan hash berbeda di-upsert; baris nonaktif yang muncul lagi diaktifkan kembali.
-- CSV dalam repository adalah data sample/simulasi, bukan data operasional atau harga resmi.
+- CSV dalam repository adalah data sample/simulasi, bukan data operasional atau harga resmi. Seluruh ID retur berawalan `RET-DEMO-` adalah event sintetis untuk demo; nilai refund simulasi bukan bukti pembayaran/refund bisnis aktual. Ganti atau pisahkan data tersebut sebelum memakai KPI sebagai laporan bisnis.
 
 ## SQL Analytics dan Laporan Kualitas
 

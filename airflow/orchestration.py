@@ -3,13 +3,11 @@
 from __future__ import annotations
 
 from datetime import timedelta
-
 import pendulum
 from airflow.providers.standard.operators.empty import EmptyOperator
 from airflow.providers.standard.operators.python import PythonOperator
 from airflow.sdk import DAG
 from sqlalchemy import text
-
 from pipeline.alerts import send_pipeline_report
 from pipeline.database import get_engine
 from pipeline.logger import get_logger
@@ -65,8 +63,51 @@ def email_pipeline_report_task(**context):
             .one_or_none()
         )
     if report is None:
-        LOGGER.warning("airflow_email_report_skipped", extra={"status": "NO_AUDIT_RUN"})
-        return False
+        # Task execution can fail before runner.run() creates its audit row
+        # (for example, while the Airflow execution API is unavailable). Do
+        # not silently treat this as a successful notification task.
+        dag_run = context.get("dag_run")
+        started = getattr(dag_run, "start_date", None) or pendulum.now("UTC")
+        ended = pendulum.now("UTC")
+        started_at = started.isoformat()
+        ended_at = ended.isoformat()
+        fallback = {
+            "run_id": context.get("run_id") or context["ti"].run_id,
+            "pipeline_name": "ecommerce_sales_pipeline",
+            "status": "FAILED",
+            "started_at": started_at,
+            "ended_at": ended_at,
+            "duration_seconds": max(0.0, (ended - started).total_seconds()),
+            "extracted_records": 0,
+            "validated_records": 0,
+            "rejected_records": 0,
+            "duplicate_records": 0,
+            "incremental_records": 0,
+            "fact_inserted_records": 0,
+            "fact_skipped_records": 0,
+            "loaded_records": 0,
+            "source_records": 0,
+            "skipped_unchanged_records": 0,
+            "source_metrics": [],
+            "report_summary": {},
+            "error_message": (
+                "Airflow run selesai tanpa membuat catatan audit pipeline. "
+                "Periksa task load_pipeline dan log scheduler/execution API."
+            ),
+            "outcome_message": (
+                "Pipeline ETL tidak dapat dikonfirmasi: catatan audit tidak ditemukan. "
+                "Tidak ada angka pemrosesan yang diasumsikan."
+            ),
+        }
+        LOGGER.warning(
+            "airflow_email_report_missing_audit",
+            extra={"run_id": str(fallback["run_id"]), "status": "FAILED"},
+        )
+        if not send_pipeline_report(fallback):
+            raise RuntimeError(
+                "Laporan kegagalan tanpa audit tidak terkirim. Periksa SMTP dan konfigurasi penerima."
+            )
+        return True
     payload = dict(report)
     # Pemuatan dapat berhasil sementara validasi gudang data gagal. Jangan laporkan
     # eksekusi DAG sebagai berhasil hanya karena audit ETL menyatakan sukses.
@@ -113,11 +154,13 @@ with DAG(
         "retry_delay": timedelta(minutes=5),
     },
     max_active_runs=1,
+    dagrun_timeout=timedelta(hours=2),
     tags=["ecommerce", "warehouse", "quality"],
 ) as dag:
     load_pipeline = PythonOperator(
         task_id="load_pipeline",
         python_callable=run_pipeline_task,
+        execution_timeout=timedelta(hours=1),
     )
     validate_warehouse_task = PythonOperator(
         task_id="validate_warehouse",

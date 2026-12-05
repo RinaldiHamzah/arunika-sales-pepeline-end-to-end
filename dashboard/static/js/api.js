@@ -3,7 +3,12 @@ export async function requestJson(url, options = {}) {
   const controller = new AbortController();
   const timeout = window.setTimeout(() => controller.abort(), 20000);
   try {
-    const response = await fetch(url, { ...options, signal: controller.signal });
+    const headers = new Headers(options.headers || {});
+    // Free ngrok endpoints can return an interstitial instead of API JSON.
+    // This same-origin request header lets the dashboard load its data through
+    // the tunnel; it is harmless when the app is accessed directly.
+    headers.set('ngrok-skip-browser-warning', 'true');
+    const response = await fetch(url, { ...options, headers, signal: controller.signal });
     let data;
     try {
       data = await response.json();

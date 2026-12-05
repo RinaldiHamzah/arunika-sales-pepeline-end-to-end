@@ -73,6 +73,7 @@ let fail = false;
 let blockChart = false;
 let dashboardRequests = 0;
 const requests = [];
+const ngrokBypassHeaders = [];
 let pipelineRunCount = 0;
 let activeRunId = null;
 const progressReadsByRun = new Map();
@@ -80,6 +81,7 @@ const server = createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   if (url.pathname.startsWith('/api/')) {
     requests.push(url.pathname);
+    ngrokBypassHeaders.push(req.headers['ngrok-skip-browser-warning']);
     res.setHeader('Content-Type', 'application/json');
     if (url.pathname === '/api/dashboard') {
       dashboardRequests++;
@@ -252,6 +254,8 @@ try {
   });
   await send('Page.navigate', { url: origin });
   await until("document.getElementById('metric-orders')?.textContent === '241'");
+  assert.ok(ngrokBypassHeaders.length > 0 && ngrokBypassHeaders.every(value => value === 'true'),
+    'Dashboard API requests bypass the ngrok free-tier interstitial');
   await until("document.getElementById('metric-returned-units')?.textContent === '8'");
   await until("document.getElementById('return-total')?.textContent === '21 event'");
   assert.equal(await evaluate("document.querySelector('.return-events-disclosure').open"), false);

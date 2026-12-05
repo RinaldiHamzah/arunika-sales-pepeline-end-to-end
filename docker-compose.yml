@@ -191,6 +191,11 @@ services:
       AIRFLOW_HOME: /opt/airflow
       PYTHONPATH: /app
       AIRFLOW__CORE__EXECUTION_API_SERVER_URL: http://airflow-webserver:8080/execution/
+      # LocalExecutor is appropriate for this single-host stack; bound
+      # concurrency so scheduler/API work does not overwhelm Docker Desktop.
+      AIRFLOW__CORE__PARALLELISM: "2"
+      AIRFLOW__SCHEDULER__TASK_QUEUED_TIMEOUT: "300"
+      AIRFLOW__SCHEDULER__TASK_QUEUED_TIMEOUT_CHECK_INTERVAL: "30"
       AIRFLOW__CORE__LOAD_EXAMPLES: "false"
       AIRFLOW__CORE__DAGS_FOLDER: /opt/airflow/dags
       AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_USERS: ${AIRFLOW_ADMIN_USERNAME:-admin}:admin
@@ -235,6 +240,8 @@ services:
       AIRFLOW_HOME: /opt/airflow
       PYTHONPATH: /app
       AIRFLOW__CORE__EXECUTION_API_SERVER_URL: http://airflow-webserver:8080/execution/
+      # Airflow 3 API workers handle task execution requests as well as UI/API traffic.
+      AIRFLOW__API__WORKERS: "2"
       AIRFLOW__CORE__LOAD_EXAMPLES: "false"
       AIRFLOW__CORE__DAGS_FOLDER: /opt/airflow/dags
       AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_USERS: ${AIRFLOW_ADMIN_USERNAME:-admin}:admin

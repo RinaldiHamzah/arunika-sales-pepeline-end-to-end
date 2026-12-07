@@ -1,8 +1,11 @@
 """Pengujian terfokus untuk perilaku notifikasi Airflow saat audit ETL tidak tersedia"""
 
 from types import SimpleNamespace
+
 import pytest
+
 pytest.importorskip("airflow.providers.standard.operators.python", exc_type=ImportError)
+
 from airflow import orchestration
 
 

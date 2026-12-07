@@ -46,6 +46,10 @@
   }
 }
 @media (max-width: 800px) {
+  .site-footer-inner {
+    gap: 18px;
+    width: min(100% - 40px, 1320px);
+  }
   .sidebar {
     position: static;
     height: auto;
@@ -101,6 +105,20 @@
   }
 }
 @media (max-width: 640px) {
+  .site-footer-inner {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 14px;
+    width: calc(100% - 32px);
+    padding-block: 18px;
+  }
+  .site-footer-meta {
+    padding-left: 46px;
+    text-align: left;
+  }
+  .site-footer-links {
+    justify-content: flex-start;
+  }
   .settings-intro {
     display: grid;
     gap: 5px;

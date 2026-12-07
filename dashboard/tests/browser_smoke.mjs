@@ -148,13 +148,15 @@ const server = createServer(async (req, res) => {
       if (content === undefined) throw new Error('Dashboard content block was not found');
       let template = await readFile(path.join(root, 'templates/base.html'), 'utf8');
       template = template.replace('{% block page_content %}{% endblock %}', content);
-      for (const partial of ['filters', 'transactions', 'returns', 'settings']) {
+      for (const partial of ['filters', 'transactions', 'returns', 'settings', 'footer']) {
         const include = `{% include "${partial}.html" %}`;
         const markup = await readFile(path.join(root, `templates/${partial}.html`), 'utf8');
         template = template.replace(include, markup);
       }
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
-      res.end(template.replace(/\{\{ url_for\('static', filename='([^']+)'[^}]*\}\}/g, (_, file) => '/static/' + file));
+      res.end(template
+        .replace(/\{\{ url_for\('static', filename='([^']+)'[^}]*\}\}/g, (_, file) => '/static/' + file)
+        .replace(/\{\{\s*current_year\s*\}\}/g, String(new Date().getFullYear())));
       return;
     }
     if (blockChart && url.pathname.includes('chart.umd')) throw new Error('Offline chart test');
@@ -254,6 +256,13 @@ try {
   });
   await send('Page.navigate', { url: origin });
   await until("document.getElementById('metric-orders')?.textContent === '241'");
+  assert.equal(await evaluate("document.querySelectorAll('.site-footer').length"), 1, 'Footer renders exactly once');
+  assert.equal(await evaluate("document.querySelector('.main-content').compareDocumentPosition(document.querySelector('.site-footer')) & Node.DOCUMENT_POSITION_FOLLOWING"), 4, 'Footer follows main content');
+  assert.equal(await evaluate("getComputedStyle(document.querySelector('.site-footer')).position"), 'static', 'Footer stays in normal document flow');
+  assert.equal(await evaluate("document.querySelector('.site-footer').textContent.includes('Arunika Beauty Indonesia') && document.querySelector('.site-footer').textContent.includes('E-Commerce Sales Data Pipeline & Analytics Dashboard')"), true, 'Footer contains the brand and dashboard description');
+  assert.equal(await evaluate("document.getElementById('copyright-year').textContent === new Intl.DateTimeFormat('en', {year:'numeric', timeZone:'Asia/Jakarta'}).format(new Date())"), true, 'Footer copyright year is current in the Jakarta timezone');
+  assert.equal(await evaluate("['mailto:rinaldihamzah37@gmail.com','https://linkedin.com/in/rinaldi-hamzah','https://github.com/RinaldiHamzah'].every(href => document.querySelector('.site-footer a[href=\"' + href + '\"] svg[aria-hidden=\"true\"]'))"), true, 'Footer contains accessible icon links for email, LinkedIn, and GitHub');
+  assert.equal(await evaluate("document.querySelector('.site-footer a[href^=\"tel:\"]') === null && document.querySelector('.site-footer a[href*=\"portopoliorinaldi\"]') === null"), true, 'Footer omits phone and portfolio links');
   assert.equal(await evaluate("document.getElementById('channel-insight').textContent.includes('Top Channel: Wardah') && document.getElementById('channel-insight').textContent.includes('100.0%')"), true);
   assert.equal(await evaluate("document.getElementById('product-insight').textContent.includes('Terlaris: Wardah UV Shield') && document.getElementById('product-insight').textContent.includes('30 unit sebelum retur')"), true);
   assert.ok(ngrokBypassHeaders.length > 0 && ngrokBypassHeaders.every(value => value === 'true'),
@@ -283,6 +292,7 @@ try {
       await evaluate("location.hash='" + page + "'");
       await until("document.querySelector('.dashboard-page.active')?.dataset.page === '" + page + "'");
       assert.equal(await evaluate("document.querySelector('[data-page-link=\\\"" + page + "\\\"]')?.classList.contains('active')"), true);
+      assert.equal(await evaluate("document.querySelectorAll('.site-footer').length"), 1, 'Footer remains available on ' + page);
       await wait(100);
       assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'), true, 'Overflow at ' + width + '/' + page);
     }

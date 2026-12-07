@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import sys
 import time
+from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 if __package__ is None:
     sys.path.insert(0, str(Path.cwd()))
@@ -46,7 +48,10 @@ def create_app() -> Flask:
             except (OSError, ValueError):
                 return "1"
 
-        return {"asset_version": asset_version}
+        return {
+            "asset_version": asset_version,
+            "current_year": datetime.now(ZoneInfo(settings.app_timezone)).year,
+        }
 
     @app.before_request
     def start_request_timer():

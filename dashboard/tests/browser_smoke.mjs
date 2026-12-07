@@ -254,6 +254,8 @@ try {
   });
   await send('Page.navigate', { url: origin });
   await until("document.getElementById('metric-orders')?.textContent === '241'");
+  assert.equal(await evaluate("document.getElementById('channel-insight').textContent.includes('Top Channel: Wardah') && document.getElementById('channel-insight').textContent.includes('100.0%')"), true);
+  assert.equal(await evaluate("document.getElementById('product-insight').textContent.includes('Terlaris: Wardah UV Shield') && document.getElementById('product-insight').textContent.includes('30 unit sebelum retur')"), true);
   assert.ok(ngrokBypassHeaders.length > 0 && ngrokBypassHeaders.every(value => value === 'true'),
     'Dashboard API requests bypass the ngrok free-tier interstitial');
   await until("document.getElementById('metric-returned-units')?.textContent === '8'");

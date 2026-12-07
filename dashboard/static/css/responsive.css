@@ -152,6 +152,9 @@
   .panel-title > span {
     text-align: left;
   }
+  .panel-title > .chart-insight-caption {
+    max-width: 100%;
+  }
   .eyebrow {
     font-size: 9px;
   }

@@ -28,6 +28,11 @@
   font-size: 12px;
   text-align: right;
 }
+.panel-title > .chart-insight-caption {
+  max-width: 68%;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}
 .button, .text-button, .quick-ranges button {
   min-height: 42px; padding: 9px 14px; border: 1px solid var(--line); border-radius: 7px;
   font-size: 13px; font-weight: 650; line-height: 1.3;

@@ -84,6 +84,27 @@ function renderMetrics(metrics) {
     : `${change >= 0 ? '▲' : '▼'} ${percent(Math.abs(change))} dibanding periode sebelumnya`;
 }
 
+function renderChartInsights(charts = {}) {
+  const channels = (charts.channel || []).filter(item => Number.isFinite(Number(item.value)));
+  const totalNetSales = channels.reduce((total, item) => total + Number(item.value), 0);
+  const channelCaption = $('channel-insight');
+  if (channels.length && totalNetSales > 0) {
+    const topChannel = channels.reduce((top, item) => Number(item.value) > Number(top.value) ? item : top);
+    channelCaption.textContent = `Top Channel: ${topChannel.label} — ${money(topChannel.value)} (${percent(Number(topChannel.value) / totalNetSales * 100)})`;
+  } else {
+    channelCaption.textContent = 'Top Channel: belum ada Net Sales';
+  }
+
+  const products = (charts.product || []).filter(item => Number.isFinite(Number(item.quantity)));
+  const productCaption = $('product-insight');
+  if (products.length) {
+    const bestSeller = products.reduce((top, item) => Number(item.quantity) > Number(top.quantity) ? item : top);
+    productCaption.textContent = `Terlaris: ${bestSeller.label} — ${number(bestSeller.quantity)} unit sebelum retur`;
+  } else {
+    productCaption.textContent = 'Belum ada unit terjual';
+  }
+}
+
 function renderReturnTable(id, rows, renderRow, colspan) {
   const body = $(id);
   if (!body) return;
@@ -187,6 +208,7 @@ export function renderDashboard(data) {
     if ($('transaction-search')) $('transaction-search').value = '';
   }
   renderMetrics(data.metrics || {});
+  renderChartInsights(data.charts || {});
   renderReturnAnalytics(data.returns || {});
   renderObservability(data.observability || {});
   renderCharts(data);

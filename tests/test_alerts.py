@@ -35,8 +35,15 @@ def test_email_report_uses_starttls_and_sends(monkeypatch):
             events.append(("login", username, password))
 
         def send_message(self, message):
-            events.append(("send", message["To"], message["Subject"], message.is_multipart(),
-                           [part.get_content_type() for part in message.iter_parts()]))
+            events.append(
+                (
+                    "send",
+                    message["To"],
+                    message["Subject"],
+                    message.is_multipart(),
+                    [part.get_content_type() for part in message.iter_parts()],
+                )
+            )
 
     monkeypatch.setenv("SMTP_HOST", "smtp.example.com")
     monkeypatch.setenv("SMTP_PORT", "587")
@@ -56,11 +63,13 @@ def test_email_report_uses_starttls_and_sends(monkeypatch):
 
 
 def test_html_email_escapes_report_content_and_places_conclusion_last():
-    body = format_pipeline_report_html({
-        "status": "FAILED",
-        "run_id": "<script>alert(1)</script>",
-        "error_message": "<img src=x onerror=alert(1)>",
-    })
+    body = format_pipeline_report_html(
+        {
+            "status": "FAILED",
+            "run_id": "<script>alert(1)</script>",
+            "error_message": "<img src=x onerror=alert(1)>",
+        }
+    )
 
     assert "<script>" not in body
     assert "&lt;script&gt;" in body
@@ -69,17 +78,19 @@ def test_html_email_escapes_report_content_and_places_conclusion_last():
 
 
 def test_html_email_summary_uses_compact_two_column_metric_cards():
-    body = format_pipeline_report_html({
-        "status": "SUCCESS",
-        "run_id": "run-summary",
-        "started_at": "2026-11-16T10:00:00+07:00",
-        "ended_at": "2026-11-16T10:00:01+07:00",
-        "extracted_records": 44,
-        "validated_records": 32,
-        "rejected_records": 0,
-        "duplicate_records": 12,
-        "loaded_records": 0,
-    })
+    body = format_pipeline_report_html(
+        {
+            "status": "SUCCESS",
+            "run_id": "run-summary",
+            "started_at": "2026-11-16T10:00:00+07:00",
+            "ended_at": "2026-11-16T10:00:01+07:00",
+            "extracted_records": 44,
+            "validated_records": 32,
+            "rejected_records": 0,
+            "duplicate_records": 12,
+            "loaded_records": 0,
+        }
+    )
 
     assert 'class="summary-cell" width="50%"' in body
     assert ">Total valid<" not in body

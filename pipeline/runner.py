@@ -48,9 +48,7 @@ from pipeline.validation.data_quality import run_quality
 # melalui ``python -m pipeline.runner``. Cara kedua mengatur ``__name__`` menjadi
 # ``__main__``; nama yang tetap memastikan log masuk ke pipeline.log.
 LOGGER = get_logger("pipeline.runner")
-SOURCE_DIR = Path(
-    os.getenv("PIPELINE_SOURCE_DIR", str(Path(__file__).resolve().parents[1] / "data" / "source"))
-)
+SOURCE_DIR = Path(os.getenv("PIPELINE_SOURCE_DIR", str(Path(__file__).resolve().parents[1] / "data" / "source")))
 APP_TIMEZONE = ZoneInfo(settings.app_timezone)
 
 RAW_TRANSACTION_COUNT = text("""
@@ -246,7 +244,11 @@ def _run(engine, source_dir, reserved_run_id, orchestration_run_id):
             )
             # CSV yang disusun ulang tetapi isinya sama tetap mendapat checksum terbaru.
             report_metrics["report_summary"]["auxiliary_sources"] = auxiliary_source_summary(
-                promo_sources, promo_deltas, promo_metrics, return_source, return_delta,
+                promo_sources,
+                promo_deltas,
+                promo_metrics,
+                return_source,
+                return_delta,
             )
             message = outcome_message(
                 {
@@ -321,7 +323,8 @@ def _run(engine, source_dir, reserved_run_id, orchestration_run_id):
             for source in promo_sources
         )
         changed_promo_sources = [
-            source for source in promo_sources
+            source
+            for source in promo_sources
             if snapshots.get(source.source_name, {}).get("file_checksum_sha256") != source.checksum_sha256
         ]
         promo_deltas = [
@@ -344,8 +347,11 @@ def _run(engine, source_dir, reserved_run_id, orchestration_run_id):
         )
         promo_metrics = {
             source.source_name: {
-                "valid": 0, "duplicates": 0, "catalog_checked": 0,
-                "catalog_validated": 0, "promo_codes_checked": 0,
+                "valid": 0,
+                "duplicates": 0,
+                "catalog_checked": 0,
+                "catalog_validated": 0,
+                "promo_codes_checked": 0,
                 "promo_codes_matched": 0,
             }
             for source in promo_sources
@@ -382,9 +388,7 @@ def _run(engine, source_dir, reserved_run_id, orchestration_run_id):
             # The current file checksum may already match a recorded snapshot
             # even though a stale correction remains unresolved. Re-read just
             # this auxiliary file so the known business keys can be retried.
-            return_source = stage(
-                "return_stale_retry_scan", lambda: extract_return_events(source_dir)
-            )
+            return_source = stage("return_stale_retry_scan", lambda: extract_return_events(source_dir))
         return_delta = stage(
             "return_incremental_extract",
             lambda: filter_unseen_return_rows(return_source, return_source_hashes, stale_return_keys),
@@ -430,10 +434,7 @@ def _run(engine, source_dir, reserved_run_id, orchestration_run_id):
 
         # Run tanpa delta keluar di atas sebelum validasi promo. Bila ada
         # perubahan katalog atau transaksi kanal, validasi promo tetap berjalan.
-        channel_delta_present = any(
-            source.source_name in channel_names and len(source.frame) > 0
-            for source in sources
-        )
+        channel_delta_present = any(source.source_name in channel_names and len(source.frame) > 0 for source in sources)
         if promo_changed or channel_delta_present:
             scanned_sources, promotion_master = stage(
                 "promotion_validation",
@@ -519,7 +520,8 @@ def _run(engine, source_dir, reserved_run_id, orchestration_run_id):
                     **load_dimensions(connection, product_delta, staging_rows),
                     "promotions": (
                         load_promotion_dimension(connection, promotion_master)
-                        if promo_changed and promotion_master is not None else 0
+                        if promo_changed and promotion_master is not None
+                        else 0
                     ),
                 },
             )
@@ -542,17 +544,19 @@ def _run(engine, source_dir, reserved_run_id, orchestration_run_id):
             report_metrics["source_reconciliation"] = reconciliation
             stages[-1]["records_processed"] = sum(item["deactivated_records"] for item in reconciliation)
             return_summary = {
-                "staged": 0, "loaded": 0, "rejected": 0, "valid": 0,
-                "duplicates": 0, "rejection_reasons": {},
+                "staged": 0,
+                "loaded": 0,
+                "rejected": 0,
+                "valid": 0,
+                "duplicates": 0,
+                "rejection_reasons": {},
             }
             if not return_delta.frame.empty:
                 return_summary = stage(
                     "return_staging_load", lambda: load_return_staging(connection, run_id, return_delta)
                 )
                 stages[-1]["records_processed"] = return_summary["staged"] + return_summary["rejected"]
-                return_summary["loaded"] = stage(
-                    "return_fact_load", lambda: load_return_facts(connection, run_id)
-                )
+                return_summary["loaded"] = stage("return_fact_load", lambda: load_return_facts(connection, run_id))
                 return_fact_summary = return_summary["loaded"]
                 return_summary.update(return_fact_summary)
                 return_summary["loaded"] = return_fact_summary["total"]
@@ -624,8 +628,13 @@ def _run(engine, source_dir, reserved_run_id, orchestration_run_id):
                 "promotions_processed": dimension_counts["promotions"],
             }
             report_metrics["report_summary"]["auxiliary_sources"] = auxiliary_source_summary(
-                promo_sources, promo_deltas, promo_metrics, return_source, return_delta,
-                return_result=return_summary, promotions_written=dimension_counts["promotions"],
+                promo_sources,
+                promo_deltas,
+                promo_metrics,
+                return_source,
+                return_delta,
+                return_result=return_summary,
+                promotions_written=dimension_counts["promotions"],
             )
             report_metrics["outcome_message"] = outcome_message(
                 {

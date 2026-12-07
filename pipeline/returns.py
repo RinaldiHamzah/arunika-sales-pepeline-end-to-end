@@ -78,7 +78,9 @@ def filter_unseen_return_rows(source: ExtractedSource, known_hashes: set[str], s
         channel = CHANNEL_NAMES.get((clean_text(row.get("source_name")) or "").upper())
         return_id = clean_text(row.get("return_id"))
         raw_line = clean_text(row.get("return_line_number"))
-        key = (channel, return_id, int(raw_line)) if channel and return_id and raw_line and raw_line.isdecimal() else None
+        key = (
+            (channel, return_id, int(raw_line)) if channel and return_id and raw_line and raw_line.isdecimal() else None
+        )
         if raw_payload_hash(row) not in known_hashes or (key is not None and key in stale_keys):
             selected.append((row_number, row))
     return replace(

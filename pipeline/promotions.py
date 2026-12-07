@@ -18,6 +18,8 @@ PROMO_MASTER_COLUMNS = (
     "end_date",
     "status",
 )
+
+
 def extract_promotion_sources(source_dir: Path) -> list[ExtractedSource]:
     """Baca katalog promo; kode dan diskon aktual datang dari CSV tiap kanal."""
     path = source_dir / "promo_master.csv"
@@ -87,7 +89,8 @@ def apply_channel_promotions(
     promo_codes_checked = 0
     if metrics is not None:
         metrics["PROMO_MASTER"] = {
-            "valid": len(master), "duplicates": len(master_source.frame) - len(master),
+            "valid": len(master),
+            "duplicates": len(master_source.frame) - len(master),
             "catalog_checked": len(master_source.frame),
             "catalog_validated": len(master),
             "promo_codes_checked": 0,

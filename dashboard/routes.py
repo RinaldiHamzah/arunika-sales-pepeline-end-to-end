@@ -206,14 +206,20 @@ def upload_source_batch():
     except ValueError as error:
         return jsonify({"error": str(error)}), 400
     except PipelineBusyError:
-        return jsonify({"error": "Pipeline atau upload lain sedang berjalan. Tunggu hingga selesai, lalu coba lagi."}), 409
+        return jsonify(
+            {"error": "Pipeline atau upload lain sedang berjalan. Tunggu hingga selesai, lalu coba lagi."}
+        ), 409
     except PermissionError:
         current_app.logger.exception("Upload CSV gagal karena akses berkas sumber ditolak")
-        return jsonify({"error": (
-            "CSV belum tersimpan karena akses ke berkas sumber ditolak. "
-            "Tutup aplikasi yang sedang memakai CSV, pastikan berkas OneDrive tersedia di perangkat, "
-            "lalu coba lagi. Jika berlanjut, periksa izin folder data/source pada Docker."
-        )}), 503
+        return jsonify(
+            {
+                "error": (
+                    "CSV belum tersimpan karena akses ke berkas sumber ditolak. "
+                    "Tutup aplikasi yang sedang memakai CSV, pastikan berkas OneDrive tersedia di perangkat, "
+                    "lalu coba lagi. Jika berlanjut, periksa izin folder data/source pada Docker."
+                )
+            }
+        ), 503
 
 
 @dashboard_routes.get("/api/admin/operations")
@@ -243,8 +249,9 @@ def operations_status():
         stale_correction_count = connection.execute(
             text("SELECT COUNT(*) FROM audit.stale_fact_corrections WHERE resolved_at IS NULL")
         ).scalar_one()
-        stale_corrections = connection.execute(
-            text("""
+        stale_corrections = (
+            connection.execute(
+                text("""
                 SELECT CASE WHEN source_name = 'RETURN_EVENTS'
                             THEN 'Return / ' || split_part(source_order_id, ':', 1)
                             ELSE source_name END AS source_name,
@@ -259,7 +266,10 @@ def operations_status():
                 ORDER BY rejected_at DESC
                 LIMIT 100
             """)
-        ).mappings().all()
+            )
+            .mappings()
+            .all()
+        )
     return jsonify(
         {
             "dag_id": "ecommerce_sales_pipeline",
@@ -283,9 +293,7 @@ def dashboard_data():
         analytics, charts = query_dashboard_analytics(
             _engine(), start, end, channels, statuses, categories, brands, products
         )
-        returns = query_return_analytics(
-            _engine(), start, end, channels, statuses, categories, brands, products
-        )
+        returns = query_return_analytics(_engine(), start, end, channels, statuses, categories, brands, products)
         gross_sales, net_sales = float(analytics["gross_sales"] or 0), float(analytics["net_sales"] or 0)
         eligible_count = int(analytics["eligible_orders"] or 0)
         completed_count = int(analytics["completed_orders"] or 0)

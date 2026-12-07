@@ -106,9 +106,7 @@ def email_pipeline_report_task(**context):
             extra={"run_id": str(fallback["run_id"]), "status": "FAILED"},
         )
         if not send_pipeline_report(fallback):
-            raise RuntimeError(
-                "Laporan kegagalan tanpa audit tidak terkirim. Periksa SMTP dan konfigurasi penerima."
-            )
+            raise RuntimeError("Laporan kegagalan tanpa audit tidak terkirim. Periksa SMTP dan konfigurasi penerima.")
         return True
     payload = dict(report)
     # Pemuatan dapat berhasil sementara validasi gudang data gagal. Jangan laporkan

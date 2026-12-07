@@ -121,7 +121,9 @@ def test_failed_replace_preserves_source(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("failure,status", [(PermissionError("locked"), 503), (OSError("disk failure"), 500)])
 def test_upload_storage_errors_return_json(monkeypatch, failure, status):
-    monkeypatch.setattr(dashboard_routes, "settings", replace(dashboard_routes.settings, dashboard_admin_token="test-token"))
+    monkeypatch.setattr(
+        dashboard_routes, "settings", replace(dashboard_routes.settings, dashboard_admin_token="test-token")
+    )
     monkeypatch.setattr(dashboard_routes, "pipeline_lock", lambda engine: nullcontext())
 
     def fail_upload(*args, **kwargs):
@@ -143,12 +145,14 @@ def test_explicit_correction_replaces_key_and_preserves_other_rows(tmp_path, mon
     columns = list(dashboard_ingestion.SOURCE_COLUMNS[source])
     rows = [dict.fromkeys(columns, "1"), dict.fromkeys(columns, "2")]
     target = tmp_path / dashboard_ingestion.SOURCE_FILES[source]
+
     def payload(records):
         output = StringIO()
         writer = csv.DictWriter(output, fieldnames=columns)
         writer.writeheader()
         writer.writerows(records)
         return output.getvalue().encode()
+
     target.write_bytes(payload(rows))
     monkeypatch.setattr(dashboard_ingestion, "SOURCE_DIR", tmp_path)
     changed = dict(rows[0])
@@ -171,7 +175,9 @@ def test_upload_endpoint_appends_without_replacing_file(tmp_path, monkeypatch, s
     original = (",".join(columns) + "\n" + ",".join(["old"] * len(columns))).encode()
     target.write_bytes(original)  # Uji sumber yang tidak diakhiri newline.
     monkeypatch.setattr(dashboard_ingestion, "SOURCE_DIR", tmp_path)
-    monkeypatch.setattr(dashboard_routes, "settings", replace(dashboard_routes.settings, dashboard_admin_token="test-token"))
+    monkeypatch.setattr(
+        dashboard_routes, "settings", replace(dashboard_routes.settings, dashboard_admin_token="test-token")
+    )
     monkeypatch.setattr(dashboard_routes, "pipeline_lock", lambda engine: nullcontext())
 
     def replacement_denied(*args):
@@ -180,7 +186,8 @@ def test_upload_endpoint_appends_without_replacing_file(tmp_path, monkeypatch, s
     monkeypatch.setattr(dashboard_ingestion.os, "replace", replacement_denied)
     payload = (",".join(columns) + "\n" + ",".join(["new"] * len(columns)) + "\n").encode()
     response = dashboard_app.app.test_client().post(
-        "/api/ingestion/upload", headers={"X-Admin-Token": "test-token"},
+        "/api/ingestion/upload",
+        headers={"X-Admin-Token": "test-token"},
         data={"source": source, "file": (BytesIO(payload), "batch.csv")},
     )
     assert response.status_code == 201
@@ -212,14 +219,17 @@ def test_failed_append_restores_original_bytes(tmp_path, monkeypatch):
 
 
 def test_upload_rejects_when_pipeline_busy(monkeypatch):
-    monkeypatch.setattr(dashboard_routes, "settings", replace(dashboard_routes.settings, dashboard_admin_token="test-token"))
+    monkeypatch.setattr(
+        dashboard_routes, "settings", replace(dashboard_routes.settings, dashboard_admin_token="test-token")
+    )
 
     def busy(engine):
         raise PipelineBusyError("busy")
 
     monkeypatch.setattr(dashboard_routes, "pipeline_lock", busy)
     response = dashboard_app.app.test_client().post(
-        "/api/ingestion/upload", headers={"X-Admin-Token": "test-token"},
+        "/api/ingestion/upload",
+        headers={"X-Admin-Token": "test-token"},
         data={"source": "returns", "file": (BytesIO(b"header\nrow\n"), "return_refund.csv")},
     )
     assert response.status_code == 409

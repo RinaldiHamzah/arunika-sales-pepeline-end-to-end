@@ -284,7 +284,9 @@ def test_full_pipeline_and_incremental_acceptance(monkeypatch):
     assert first["facts"] >= before["facts"]
     with engine.connect() as connection:
         assert connection.execute(text("SELECT COUNT(*) FROM staging.stg_returns")).scalar_one() == expected_return_rows
-        assert connection.execute(text("SELECT COUNT(*) FROM warehouse.fact_returns")).scalar_one() == expected_return_rows
+        assert (
+            connection.execute(text("SELECT COUNT(*) FROM warehouse.fact_returns")).scalar_one() == expected_return_rows
+        )
     assert second["raw"] == first["raw"], "unchanged source rows must not be ingested again"
     assert second["staging"] == first["staging"]
     assert second["return_staging"] == first["return_staging"]
@@ -320,15 +322,17 @@ def test_full_pipeline_and_incremental_acceptance(monkeypatch):
         promo_fields = list(promo_rows[0])
     promo_batch = uuid4().hex[:10].upper()
     for index in range(12):
-        promo_rows.append({
-            "promo_code": f"TEST{promo_batch}{index:02d}",
-            "promo_name": f"Promo acceptance {index + 1}",
-            "discount_type": "percentage",
-            "discount_value": "5",
-            "start_date": "2026-01-01",
-            "end_date": "2026-12-31",
-            "status": "active",
-        })
+        promo_rows.append(
+            {
+                "promo_code": f"TEST{promo_batch}{index:02d}",
+                "promo_name": f"Promo acceptance {index + 1}",
+                "discount_type": "percentage",
+                "discount_value": "5",
+                "start_date": "2026-01-01",
+                "end_date": "2026-12-31",
+                "status": "active",
+            }
+        )
     with promo_path.open("w", newline="", encoding="utf-8") as file:
         writer = csv.DictWriter(file, fieldnames=promo_fields)
         writer.writeheader()
@@ -342,9 +346,7 @@ def test_full_pipeline_and_incremental_acceptance(monkeypatch):
             text("SELECT report_summary FROM audit.pipeline_runs WHERE run_id=:run_id"),
             {"run_id": promo_run_id},
         ).scalar_one()
-    promo_metrics = next(
-        item for item in promo_summary["auxiliary_sources"] if item["source_name"] == "PROMO_MASTER"
-    )
+    promo_metrics = next(item for item in promo_summary["auxiliary_sources"] if item["source_name"] == "PROMO_MASTER")
     assert promo_raw_after - promo_raw_before == 12
     assert promo_metrics["processed"] == promo_metrics["raw_inserted"] == 12
 
@@ -384,8 +386,9 @@ def test_full_pipeline_and_incremental_acceptance(monkeypatch):
         ).one() == (5, 5)
     unchanged_run = run(source_dir)
     with engine.connect() as connection:
-        summary = connection.execute(text("SELECT report_summary FROM audit.pipeline_runs WHERE run_id=:id"),
-                                     {"id": unchanged_run}).scalar_one()
+        summary = connection.execute(
+            text("SELECT report_summary FROM audit.pipeline_runs WHERE run_id=:id"), {"id": unchanged_run}
+        ).scalar_one()
         auxiliary = {item["source_name"]: item for item in summary["auxiliary_sources"]}
         assert set(auxiliary) == {"PROMO_MASTER", "RETURN_EVENTS"}
         assert auxiliary["RETURN_EVENTS"]["raw_inserted"] == 0
@@ -465,9 +468,7 @@ def test_full_pipeline_and_incremental_acceptance(monkeypatch):
     from dashboard.app import app
 
     monkeypatch.setattr(routes, "settings", replace(routes.settings, dashboard_admin_token="integration-token"))
-    operations = app.test_client().get(
-        "/api/admin/operations", headers={"X-Admin-Token": "integration-token"}
-    )
+    operations = app.test_client().get("/api/admin/operations", headers={"X-Admin-Token": "integration-token"})
     assert operations.status_code == 200
     operations_payload = operations.get_json()
     assert operations_payload["stale_fact_correction_count"] >= 1
@@ -526,9 +527,7 @@ def test_full_pipeline_and_incremental_acceptance(monkeypatch):
         ).one()
     assert tuple(removed_line) == (False, 0)
     with (source_dir / "website.csv").open(newline="", encoding="utf-8") as stream:
-        expected_keys = {
-            (row["invoice_no"].strip(), int(row["line_item_no"])) for row in csv.DictReader(stream)
-        }
+        expected_keys = {(row["invoice_no"].strip(), int(row["line_item_no"])) for row in csv.DictReader(stream)}
     # Audit mencakup seluruh snapshot Website, termasuk order di luar skenario ini.
     assert tuple(reconciliation_record) == ("SUCCESS", len(expected_keys), 1)
 
@@ -674,9 +673,14 @@ def test_full_pipeline_and_incremental_acceptance(monkeypatch):
     headers = {"X-Admin-Token": "integration-token"}
     for source_key in ("promo_master", "returns"):
         path = source_dir / ingestion.SOURCE_FILES[source_key]
-        result = client.post("/api/ingestion/upload", headers=headers, data={
-            "source": source_key, "file": (BytesIO(path.read_bytes()), path.name),
-        })
+        result = client.post(
+            "/api/ingestion/upload",
+            headers=headers,
+            data={
+                "source": source_key,
+                "file": (BytesIO(path.read_bytes()), path.name),
+            },
+        )
         assert result.status_code == 201, result.get_json()
     run(source_dir)
     repeated = client.get("/api/dashboard?start=2026-01-01&end=2026-12-31").get_json()
@@ -691,17 +695,25 @@ def test_full_pipeline_and_incremental_acceptance(monkeypatch):
     writer = csv.DictWriter(output, fieldnames=sales_fields)
     writer.writeheader()
     writer.writerow(corrected_sale)
-    result = client.post("/api/ingestion/upload", headers=headers, data={
-        "source": "shopee", "mode": "correct",
-        "file": (BytesIO(output.getvalue().encode()), "correction.csv"),
-    })
+    result = client.post(
+        "/api/ingestion/upload",
+        headers=headers,
+        data={
+            "source": "shopee",
+            "mode": "correct",
+            "file": (BytesIO(output.getvalue().encode()), "correction.csv"),
+        },
+    )
     assert result.status_code == 201, result.get_json()
     run(source_dir)
     with engine.connect() as connection:
-        total = connection.execute(text("""
+        total = connection.execute(
+            text("""
             SELECT discount_amount FROM warehouse.fact_sales
             WHERE source_name='SHOPEE' AND source_order_id=:order_id AND source_line_number=:line
-        """), {"order_id": corrected_sale["order_id"], "line": int(corrected_sale["order_line_id"])}).scalar_one()
+        """),
+            {"order_id": corrected_sale["order_id"], "line": int(corrected_sale["order_line_id"])},
+        ).scalar_one()
     assert total == Decimal("1.00")
 
     # Small manually-calculated KPI fixture: two units, item-level discount,
@@ -715,18 +727,28 @@ def test_full_pipeline_and_incremental_acceptance(monkeypatch):
         website_fields = list(website_rows[0])
     template = next(row for row in website_rows if row["status"] == "completed")
     kpi_sale = dict(template)
-    kpi_sale.update({
-        "invoice_no": kpi_order_id, "line_item_no": "1", "created_at": f"{day_text}T12:00:00",
-        "quantity": "2", "discount_amount": "10.00", "promo_code": "OCTOBER8", "status": "completed",
-    })
-    kpi_sale["total_amount"] = str(
-        (Decimal(kpi_sale["unit_price"]) * 2 - Decimal("10.00")).quantize(Decimal("0.01"))
+    kpi_sale.update(
+        {
+            "invoice_no": kpi_order_id,
+            "line_item_no": "1",
+            "created_at": f"{day_text}T12:00:00",
+            "quantity": "2",
+            "discount_amount": "10.00",
+            "promo_code": "OCTOBER8",
+            "status": "completed",
+        }
     )
+    kpi_sale["total_amount"] = str((Decimal(kpi_sale["unit_price"]) * 2 - Decimal("10.00")).quantize(Decimal("0.01")))
     cancelled_sale = dict(kpi_sale)
-    cancelled_sale.update({
-        "invoice_no": cancelled_order_id, "quantity": "1", "discount_amount": "0.00",
-        "promo_code": "", "status": "cancelled",
-    })
+    cancelled_sale.update(
+        {
+            "invoice_no": cancelled_order_id,
+            "quantity": "1",
+            "discount_amount": "0.00",
+            "promo_code": "",
+            "status": "cancelled",
+        }
+    )
     cancelled_sale["total_amount"] = cancelled_sale["unit_price"]
     website_rows.extend((kpi_sale, cancelled_sale))
     with (source_dir / "website.csv").open("w", newline="", encoding="utf-8") as file:
@@ -742,12 +764,21 @@ def test_full_pipeline_and_incremental_acceptance(monkeypatch):
         (f"RET-KPI-PROCESSED-{uuid4().hex[:8]}", "PROCESSED", "1", "25.00", "PROCESSED"),
         (f"RET-KPI-APPROVED-{uuid4().hex[:8]}", "APPROVED", "1", "", "PENDING"),
     ):
-        return_rows.append({
-            "source_name": "WEBSITE", "return_id": return_id, "return_line_number": "1",
-            "order_id": kpi_order_id, "order_line_number": "1", "return_date": day_text,
-            "return_reason": "Uji KPI acceptance", "return_status": status,
-            "quantity_returned": quantity, "refund_amount": refund, "refund_status": refund_status,
-        })
+        return_rows.append(
+            {
+                "source_name": "WEBSITE",
+                "return_id": return_id,
+                "return_line_number": "1",
+                "order_id": kpi_order_id,
+                "order_line_number": "1",
+                "return_date": day_text,
+                "return_reason": "Uji KPI acceptance",
+                "return_status": status,
+                "quantity_returned": quantity,
+                "refund_amount": refund,
+                "refund_status": refund_status,
+            }
+        )
     with return_path.open("w", newline="", encoding="utf-8") as file:
         writer = csv.DictWriter(file, fieldnames=return_fields)
         writer.writeheader()
@@ -771,11 +802,12 @@ def test_full_pipeline_and_incremental_acceptance(monkeypatch):
     }
     for field, value in expected.items():
         assert float(actual[field]) - float(baseline[field]) == float(value), (
-            field, actual[field], baseline[field], value
+            field,
+            actual[field],
+            baseline[field],
+            value,
         )
-    expected_return_rate = round(
-        100 * (float(baseline["returned_units"]) + 2) / (float(baseline["units"]) + 2), 2
-    )
+    expected_return_rate = round(100 * (float(baseline["returned_units"]) + 2) / (float(baseline["units"]) + 2), 2)
     assert actual["return_rate"] == expected_return_rate
 
     # An invalid correction to an existing return event preserves the last
@@ -790,39 +822,55 @@ def test_full_pipeline_and_incremental_acceptance(monkeypatch):
     event_line = int(corrected_return["return_line_number"])
     original_return_date = corrected_return["return_date"]
     with engine.connect() as connection:
-        original_fact_date = connection.execute(text("""
+        original_fact_date = connection.execute(
+            text("""
             SELECT return_date FROM warehouse.fact_returns
             WHERE source_name='SHOPEE' AND return_id=:return_id AND return_line_number=:line
-        """), {"return_id": event_id, "line": event_line}).scalar_one()
+        """),
+            {"return_id": event_id, "line": event_line},
+        ).scalar_one()
     corrected_return["return_date"] = "not-a-date"
     with return_path.open("w", newline="", encoding="utf-8") as file:
         writer = csv.DictWriter(file, fieldnames=return_fields)
         writer.writeheader()
         writer.writerows(return_rows)
     with engine.connect() as connection:
-        promo_state_before = connection.execute(text("""
+        promo_state_before = connection.execute(
+            text("""
             SELECT COUNT(*) FILTER (WHERE is_active), COUNT(*)
             FROM warehouse.dim_promotion
-        """)).one()
+        """)
+        ).one()
     invalid_return_run = run(source_dir)
     with engine.connect() as connection:
-        stale_return = connection.execute(text("""
+        stale_return = connection.execute(
+            text("""
             SELECT source_order_id, source_line_number, rejected_run_id, rejection_reason, resolved_at
             FROM audit.stale_fact_corrections
             WHERE source_name='RETURN_EVENTS'
               AND source_order_id=:business_key AND source_line_number=:line
-        """), {"business_key": f"SHOPEE:{event_id}", "line": event_line}).one()
-        preserved_return_date = connection.execute(text("""
+        """),
+            {"business_key": f"SHOPEE:{event_id}", "line": event_line},
+        ).one()
+        preserved_return_date = connection.execute(
+            text("""
             SELECT return_date FROM warehouse.fact_returns
             WHERE source_name='SHOPEE' AND return_id=:return_id AND return_line_number=:line
-        """), {"return_id": event_id, "line": event_line}).scalar_one()
-        promo_state = connection.execute(text("""
+        """),
+            {"return_id": event_id, "line": event_line},
+        ).scalar_one()
+        promo_state = connection.execute(
+            text("""
             SELECT COUNT(*) FILTER (WHERE is_active), COUNT(*)
             FROM warehouse.dim_promotion
-        """)).one()
-        invalid_run_summary = connection.execute(text("""
+        """)
+        ).one()
+        invalid_run_summary = connection.execute(
+            text("""
             SELECT report_summary FROM audit.pipeline_runs WHERE run_id=:run_id
-        """), {"run_id": invalid_return_run}).scalar_one()
+        """),
+            {"run_id": invalid_return_run},
+        ).scalar_one()
     assert stale_return.rejected_run_id == invalid_return_run
     assert stale_return.resolved_at is None
     assert "return_date" in stale_return.rejection_reason
@@ -833,7 +881,8 @@ def test_full_pipeline_and_incremental_acceptance(monkeypatch):
     operations_payload = client.get("/api/admin/operations", headers=headers).get_json()
     assert operations_payload["stale_fact_correction_count"] >= 1
     visible_return = next(
-        item for item in operations_payload["stale_fact_corrections"]
+        item
+        for item in operations_payload["stale_fact_corrections"]
         if item["record_type"] == "RETURN" and item["source_order_id"] == event_id
     )
     assert visible_return["source_name"] == "Return / SHOPEE"
@@ -846,22 +895,25 @@ def test_full_pipeline_and_incremental_acceptance(monkeypatch):
     from pipeline.returns import extract_return_events, filter_unseen_return_rows
 
     with engine.connect() as connection:
-        source_snapshot = connection.execute(text("""
+        source_snapshot = connection.execute(
+            text("""
             SELECT payload_hashes FROM audit.source_snapshots
             WHERE pipeline_name='ecommerce_sales_pipeline' AND source_name='RETURN_EVENTS'
-        """)).scalar_one()
+        """)
+        ).scalar_one()
     retry_source = extract_return_events(source_dir)
-    retry_delta = filter_unseen_return_rows(
-        retry_source, set(source_snapshot), {("SHOPEE", event_id, event_line)}
-    )
+    retry_delta = filter_unseen_return_rows(retry_source, set(source_snapshot), {("SHOPEE", event_id, event_line)})
     assert event_id in set(retry_delta.frame["return_id"].astype(str))
     resolved_return_run = run(source_dir)
     with engine.connect() as connection:
-        resolved_return = connection.execute(text("""
+        resolved_return = connection.execute(
+            text("""
             SELECT resolved_at, resolved_run_id FROM audit.stale_fact_corrections
             WHERE source_name='RETURN_EVENTS'
               AND source_order_id=:business_key AND source_line_number=:line
-        """), {"business_key": f"SHOPEE:{event_id}", "line": event_line}).one()
+        """),
+            {"business_key": f"SHOPEE:{event_id}", "line": event_line},
+        ).one()
     assert resolved_return.resolved_at is not None
     assert resolved_return.resolved_run_id == resolved_return_run
 
@@ -878,15 +930,17 @@ def test_full_pipeline_and_incremental_acceptance(monkeypatch):
         website_fields = list(website_rows[0])
     upload_row = dict(next(row for row in website_rows if row["status"].upper() == "COMPLETED"))
     uploaded_order_id = f"WEB-UI-{uuid4().hex[:12].upper()}"
-    upload_row.update({
-        "invoice_no": uploaded_order_id,
-        "line_item_no": "1",
-        "created_at": "2026-12-30T12:00:00",
-        "quantity": "1",
-        "discount_amount": "0.00",
-        "promo_code": "",
-        "status": "completed",
-    })
+    upload_row.update(
+        {
+            "invoice_no": uploaded_order_id,
+            "line_item_no": "1",
+            "created_at": "2026-12-30T12:00:00",
+            "quantity": "1",
+            "discount_amount": "0.00",
+            "promo_code": "",
+            "status": "completed",
+        }
+    )
     upload_row["total_amount"] = upload_row["unit_price"]
     upload_csv = StringIO()
     upload_writer = csv.DictWriter(upload_csv, fieldnames=website_fields)
@@ -910,22 +964,26 @@ def test_full_pipeline_and_incremental_acceptance(monkeypatch):
     dashboard_run = client.post("/api/pipeline/run", headers=headers)
     assert dashboard_run.status_code == 202, dashboard_run.get_json()
     dashboard_run_id = dashboard_run.get_json()["run_id"]
-    progress = client.get(
-        f"/api/pipeline/progress?run_id={dashboard_run_id}", headers=headers
-    )
+    progress = client.get(f"/api/pipeline/progress?run_id={dashboard_run_id}", headers=headers)
     assert progress.status_code == 200, progress.get_json()
     dashboard_result = progress.get_json()["run"]
     assert dashboard_result["status"] == "SUCCESS", dashboard_result
     assert dashboard_result["extracted_records"] == 1
     with engine.connect() as connection:
         after_ui_run = _counts(connection)
-        uploaded_fact = connection.execute(text("""
+        uploaded_fact = connection.execute(
+            text("""
             SELECT COUNT(*) FROM warehouse.fact_sales
             WHERE source_name='WEBSITE' AND source_order_id=:order_id AND source_line_number=1
-        """), {"order_id": uploaded_order_id}).scalar_one()
-        audit_status = connection.execute(text("""
+        """),
+            {"order_id": uploaded_order_id},
+        ).scalar_one()
+        audit_status = connection.execute(
+            text("""
             SELECT status FROM audit.pipeline_runs WHERE run_id=:run_id
-        """), {"run_id": dashboard_run_id}).scalar_one()
+        """),
+            {"run_id": dashboard_run_id},
+        ).scalar_one()
     assert after_ui_run["raw"] == before_ui_run["raw"] + 1
     assert after_ui_run["staging"] == before_ui_run["staging"] + 1
     assert after_ui_run["facts"] == before_ui_run["facts"] + 1
@@ -950,7 +1008,9 @@ def test_full_pipeline_and_incremental_acceptance(monkeypatch):
         )
         with engine.connect() as connection:
             airflow_run = connection.execute(
-                text("SELECT status, extracted_records, orchestration_run_id FROM audit.pipeline_runs WHERE run_id=:id"),
+                text(
+                    "SELECT status, extracted_records, orchestration_run_id FROM audit.pipeline_runs WHERE run_id=:id"
+                ),
                 {"id": airflow_run_id},
             ).one()
         assert tuple(airflow_run) == ("SUCCESS", 0, "manual__isolated_acceptance")

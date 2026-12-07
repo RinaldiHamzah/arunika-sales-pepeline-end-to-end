@@ -116,7 +116,8 @@ def load_quality_audit(connection: Connection, run_id: UUID, results) -> None:
         # Only a rejected correction to an existing fact makes the warehouse
         # stale. A brand-new invalid key remains a rejection, not a stale fact.
         stale_rows = [
-            row for row in rejected_rows
+            row
+            for row in rejected_rows
             if row["source_name"] in SOURCE_NAMES.values()
             and row["source_order_id"] is not None
             and row["source_line_number"] is not None

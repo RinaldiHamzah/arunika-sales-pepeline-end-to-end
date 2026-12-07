@@ -147,8 +147,7 @@ def quality_result_counts(result, selected_row_numbers=None) -> dict:
         "invalid_records": len(rejected),
         "warning_count": int(
             result.issues[
-                result.issues["source_row_number"].isin(selected)
-                & (result.issues["severity"] == "WARNING")
+                result.issues["source_row_number"].isin(selected) & (result.issues["severity"] == "WARNING")
             ].shape[0]
         )
         if "source_row_number" in result.issues and "severity" in result.issues
@@ -209,8 +208,9 @@ def quality_staging_summary(
     }
 
 
-def auxiliary_source_summary(promo_sources, promo_deltas, promo_metrics, return_source, return_delta,
-                             *, return_result=None, promotions_written=0):
+def auxiliary_source_summary(
+    promo_sources, promo_deltas, promo_metrics, return_source, return_delta, *, return_result=None, promotions_written=0
+):
     """Metrik sumber tambahan; hitungan promo mencakup scan penuh, return memakai delta."""
     changed = {source.source_name for source in promo_deltas}
     deltas = {source.source_name: source for source in promo_deltas}
@@ -219,38 +219,50 @@ def auxiliary_source_summary(promo_sources, promo_deltas, promo_metrics, return_
         metrics = promo_metrics[source.source_name]
         source_changed = source.source_name in changed
         delta_count = len(deltas[source.source_name].frame) if source_changed else 0
-        result.append({
-            "source_name": source.source_name,
-            "source_records": source.source_records if source.source_records is not None else len(source.frame),
-            "validation_scope": "full_scan",
-            "catalog_checked": metrics.get("catalog_checked", len(source.frame)),
-            "catalog_validated": metrics.get("catalog_validated", metrics["valid"]),
-            "catalog_duplicates": metrics.get("duplicates", 0),
-            "processed": delta_count,
-            "file_changed": source_changed,
-            "raw_inserted": delta_count,
-            "validated": metrics["valid"] if source_changed else 0,
-            "duplicates": metrics["duplicates"] if source_changed else 0,
-            "rejected": 0,
-            "promo_codes_checked": metrics.get("promo_codes_checked", 0),
-            "promo_codes_matched": metrics.get("promo_codes_matched", 0),
-            "warehouse_written": promotions_written if source.source_name == "PROMO_MASTER" else None,
-        })
+        result.append(
+            {
+                "source_name": source.source_name,
+                "source_records": source.source_records if source.source_records is not None else len(source.frame),
+                "validation_scope": "full_scan",
+                "catalog_checked": metrics.get("catalog_checked", len(source.frame)),
+                "catalog_validated": metrics.get("catalog_validated", metrics["valid"]),
+                "catalog_duplicates": metrics.get("duplicates", 0),
+                "processed": delta_count,
+                "file_changed": source_changed,
+                "raw_inserted": delta_count,
+                "validated": metrics["valid"] if source_changed else 0,
+                "duplicates": metrics["duplicates"] if source_changed else 0,
+                "rejected": 0,
+                "promo_codes_checked": metrics.get("promo_codes_checked", 0),
+                "promo_codes_matched": metrics.get("promo_codes_matched", 0),
+                "warehouse_written": promotions_written if source.source_name == "PROMO_MASTER" else None,
+            }
+        )
     returns = return_result or {
-        "staged": 0, "loaded": 0, "rejected": 0, "valid": 0, "duplicates": 0,
+        "staged": 0,
+        "loaded": 0,
+        "rejected": 0,
+        "valid": 0,
+        "duplicates": 0,
         "rejection_reasons": {},
     }
     total = return_source.source_records if return_source.source_records is not None else len(return_source.frame)
-    result.append({
-        "source_name": "RETURN_EVENTS", "source_records": total,
-        "validation_scope": "delta", "processed": len(return_delta.frame),
-        "unchanged": max(0, total - len(return_delta.frame)),
-        "raw_inserted": len(return_delta.frame),
-        "validated": returns.get("valid"), "duplicates": returns.get("duplicates"),
-        "rejected": returns["rejected"], "staging_written": returns.get("staged", 0),
-        "rejection_reasons": returns.get("rejection_reasons", {}),
-        "warehouse_written": returns["loaded"],
-    })
+    result.append(
+        {
+            "source_name": "RETURN_EVENTS",
+            "source_records": total,
+            "validation_scope": "delta",
+            "processed": len(return_delta.frame),
+            "unchanged": max(0, total - len(return_delta.frame)),
+            "raw_inserted": len(return_delta.frame),
+            "validated": returns.get("valid"),
+            "duplicates": returns.get("duplicates"),
+            "rejected": returns["rejected"],
+            "staging_written": returns.get("staged", 0),
+            "rejection_reasons": returns.get("rejection_reasons", {}),
+            "warehouse_written": returns["loaded"],
+        }
+    )
     return result
 
 
@@ -306,10 +318,7 @@ def outcome_message(report):
     source_metrics = report.get("source_metrics") or []
     product_master_records = _source_metric(report, "PRODUCT_MASTER", "extracted_records")
     summary = report.get("report_summary") or {}
-    auxiliary = {
-        item.get("source_name"): item
-        for item in (summary.get("auxiliary_sources") or [])
-    }
+    auxiliary = {item.get("source_name"): item for item in (summary.get("auxiliary_sources") or [])}
     promo_records = int((auxiliary.get("PROMO_MASTER") or {}).get("processed", 0) or 0)
     return_records = int((auxiliary.get("RETURN_EVENTS") or {}).get("processed", 0) or 0)
     all_source_records = extracted_records + product_master_records + promo_records + return_records

@@ -144,8 +144,8 @@ def format_pipeline_report(report):
             return 0
 
     status = str(report.get("status", "UNKNOWN")).upper()
-    explanation = outcome_message(report) if status == "FAILED" else (
-        report.get("outcome_message") or outcome_message(report)
+    explanation = (
+        outcome_message(report) if status == "FAILED" else (report.get("outcome_message") or outcome_message(report))
     )
     summary = report.get("report_summary")
     if not isinstance(summary, dict):
@@ -158,16 +158,12 @@ def format_pipeline_report(report):
     dimensions = summary.get("dimensions") or {}
     database_counts = summary.get("database_table_counts") or {}
     auxiliary = {
-        item.get("source_name"): item
-        for item in (summary.get("auxiliary_sources") or [])
-        if isinstance(item, dict)
+        item.get("source_name"): item for item in (summary.get("auxiliary_sources") or []) if isinstance(item, dict)
     }
     promo = auxiliary.get("PROMO_MASTER", {})
     returns = auxiliary.get("RETURN_EVENTS", {})
     source_by_name = {
-        item.get("source_name"): item
-        for item in (report.get("source_metrics") or [])
-        if isinstance(item, dict)
+        item.get("source_name"): item for item in (report.get("source_metrics") or []) if isinstance(item, dict)
     }
     channels = ("SHOPEE", "TOKOPEDIA", "WEBSITE", "OFFLINE_STORE")
     sales_candidates = sum(count(source_by_name.get(name, {}).get("extracted_records")) for name in channels)
@@ -180,12 +176,14 @@ def format_pipeline_report(report):
     lines = [
         "PT Arunika Beauty Indonesia",
         f"PIPELINE {status} — {report.get('started_at', 'WIB')}",
-        "LAPORAN HARIAN DATA PIPELINE", "",
+        "LAPORAN HARIAN DATA PIPELINE",
+        "",
         "WAKTU EKSEKUSI",
         f"Run ID          : {report.get('run_id', '—')}",
         f"Mulai           : {report.get('started_at', '—')}",
         f"Selesai         : {report.get('ended_at', '—')}",
-        f"Durasi          : {duration()}", "",
+        f"Durasi          : {duration()}",
+        "",
         "RINGKASAN RECORD",
         f"- Kandidat Transaksi       : {sales_candidates}",
         f"- Kandidat Master Produk   : {product_candidate}",
@@ -207,7 +205,9 @@ def format_pipeline_report(report):
                 if count(source.get("warehouse_written")):
                     details.append(f"Dimensi Promo diproses {source['warehouse_written']}")
                 if count(source.get("promo_codes_checked")):
-                    details.append(f"Kode promo cocok {count(source.get('promo_codes_matched'))}/{source['promo_codes_checked']}")
+                    details.append(
+                        f"Kode promo cocok {count(source.get('promo_codes_matched'))}/{source['promo_codes_checked']}"
+                    )
                 lines.append(
                     f"- Master Promo: katalog {source.get('source_records', 0)} | valid katalog {source.get('catalog_validated', source.get('validated', 0))} | "
                     f"baru/berubah {source.get('processed', 0)} | ditolak {source.get('rejected', 0)} | duplikat {source.get('duplicates', 0)}"
@@ -219,9 +219,15 @@ def format_pipeline_report(report):
         if name == "RETURN_EVENTS":
             source = returns
             if source:
-                details = [f"{label} {source[key]}" for key, label in (
-                    ("raw_inserted", "Raw ditambah"), ("staging_written", "Staging dimuat"), ("warehouse_written", "Fact ditulis")
-                ) if count(source.get(key))]
+                details = [
+                    f"{label} {source[key]}"
+                    for key, label in (
+                        ("raw_inserted", "Raw ditambah"),
+                        ("staging_written", "Staging dimuat"),
+                        ("warehouse_written", "Fact ditulis"),
+                    )
+                    if count(source.get(key))
+                ]
                 lines.append(
                     f"- Return: sumber {source.get('source_records', 0)} | berubah {source.get('processed', 0)} | "
                     f"valid {source.get('validated', 0)} | ditolak {source.get('rejected', 0)} | duplikat {source.get('duplicates', 0)}"
@@ -248,15 +254,22 @@ def format_pipeline_report(report):
             f"duplikat dilewati {source.get('duplicate_records', 0)}{extra}"
         )
 
-    lines.extend([
-        "", "RAW LAYER",
-        f"- Transaksi kanal baru/berubah: {raw.get('new_or_changed', 0)} | Raw ditambah {raw.get('inserted_to_raw', 0)} | total Raw: {raw.get('total_transactions_in_raw', '—')}",
-        f"- Master Produk baru/berubah: {product.get('new_or_changed', 0)} | Raw ditambah {product.get('inserted_to_raw', 0)} | total Raw: {product.get('total_in_raw', '—')}",
-    ])
+    lines.extend(
+        [
+            "",
+            "RAW LAYER",
+            f"- Transaksi kanal baru/berubah: {raw.get('new_or_changed', 0)} | Raw ditambah {raw.get('inserted_to_raw', 0)} | total Raw: {raw.get('total_transactions_in_raw', '—')}",
+            f"- Master Produk baru/berubah: {product.get('new_or_changed', 0)} | Raw ditambah {product.get('inserted_to_raw', 0)} | total Raw: {product.get('total_in_raw', '—')}",
+        ]
+    )
     if promo:
-        lines.append(f"- Master Promo baru/berubah: {promo.get('processed', 0)} | Raw ditambah {promo.get('raw_inserted', 0)} | total Raw: {database_counts.get('raw.promo_master', '—')}")
+        lines.append(
+            f"- Master Promo baru/berubah: {promo.get('processed', 0)} | Raw ditambah {promo.get('raw_inserted', 0)} | total Raw: {database_counts.get('raw.promo_master', '—')}"
+        )
     if returns:
-        lines.append(f"- Return baru/berubah: {returns.get('processed', 0)} | Raw ditambah {returns.get('raw_inserted', 0)} | total Raw: {database_counts.get('raw.return_events', '—')}")
+        lines.append(
+            f"- Return baru/berubah: {returns.get('processed', 0)} | Raw ditambah {returns.get('raw_inserted', 0)} | total Raw: {database_counts.get('raw.return_events', '—')}"
+        )
 
     lines.extend(["", "QUALITY CHECK — SALES"])
     if isinstance(quality, dict):
@@ -287,8 +300,14 @@ def format_pipeline_report(report):
         if not any(
             (quality.get(key) or {}).get("total")
             for key in (
-                "missing_value", "duplicate_business_key", "invalid_quantity", "invalid_price",
-                "invalid_status", "invalid_date", "unmapped_product", "type_cast_failure",
+                "missing_value",
+                "duplicate_business_key",
+                "invalid_quantity",
+                "invalid_price",
+                "invalid_status",
+                "invalid_date",
+                "unmapped_product",
+                "type_cast_failure",
             )
         ):
             lines.append("- Tidak ada temuan quality check.")
@@ -299,37 +318,55 @@ def format_pipeline_report(report):
     if not returns.get("processed", 0):
         lines.append("- Tidak dijalankan karena tidak ada data baru atau perubahan.")
     else:
-        lines.extend([
-            f"- Baris sumber: {returns.get('source_records', 0)} | berubah: {returns.get('processed', 0)} | tidak berubah: {returns.get('unchanged', 0)}",
-            f"- Diperiksa: {returns.get('processed', 0)}", f"- Valid: {returns.get('validated', 0)}",
-            f"- Ditolak: {returns.get('rejected', 0)}", f"- Duplikat: {returns.get('duplicates', 0)}",
-        ])
+        lines.extend(
+            [
+                f"- Baris sumber: {returns.get('source_records', 0)} | berubah: {returns.get('processed', 0)} | tidak berubah: {returns.get('unchanged', 0)}",
+                f"- Diperiksa: {returns.get('processed', 0)}",
+                f"- Valid: {returns.get('validated', 0)}",
+                f"- Ditolak: {returns.get('rejected', 0)}",
+                f"- Duplikat: {returns.get('duplicates', 0)}",
+            ]
+        )
         reasons = returns.get("rejection_reasons") or {}
         if reasons:
-            lines.append("- Rincian penolakan: " + " | ".join(f"{reason}: {value}" for reason, value in sorted(reasons.items())))
+            lines.append(
+                "- Rincian penolakan: " + " | ".join(f"{reason}: {value}" for reason, value in sorted(reasons.items()))
+            )
 
-    lines.extend([
-        "", "STAGING LAYER",
-        f"- Sales lolos ke Staging: {quality.get('passed_to_staging', 0) if isinstance(quality, dict) else 0}",
-        f"- Sales dimuat ke Staging: {quality.get('written_to_staging', 0) if isinstance(quality, dict) else 0}",
-        f"- Return lolos ke Staging: {returns.get('validated', 0)}",
-        f"- Return dimuat ke Staging: {returns.get('staging_written', 0)}",
-        "", "WAREHOUSE LAYER",
-        f"- Fact Sales siap dimuat : {warehouse.get('eligible_facts', 0)}",
-        f"- Fact Sales baru        : {warehouse.get('inserted_facts', 0)}",
-        f"- Fact Sales diperbarui  : {warehouse.get('updated_facts', 0)}",
-        f"- Total Fact Sales ditulis: {warehouse.get('facts_written', report.get('loaded_records', 0))}",
-        f"- Fact Return siap dimuat: {return_warehouse.get('eligible_facts', returns.get('validated', 0))}",
-        f"- Fact Return baru       : {return_warehouse.get('inserted_facts', 0)}",
-        f"- Fact Return diperbarui : {return_warehouse.get('updated_facts', 0)}",
-        f"- Total Fact Return ditulis: {return_warehouse.get('facts_written', returns.get('warehouse_written', 0))}",
-    ])
+    lines.extend(
+        [
+            "",
+            "STAGING LAYER",
+            f"- Sales lolos ke Staging: {quality.get('passed_to_staging', 0) if isinstance(quality, dict) else 0}",
+            f"- Sales dimuat ke Staging: {quality.get('written_to_staging', 0) if isinstance(quality, dict) else 0}",
+            f"- Return lolos ke Staging: {returns.get('validated', 0)}",
+            f"- Return dimuat ke Staging: {returns.get('staging_written', 0)}",
+            "",
+            "WAREHOUSE LAYER",
+            f"- Fact Sales siap dimuat : {warehouse.get('eligible_facts', 0)}",
+            f"- Fact Sales baru        : {warehouse.get('inserted_facts', 0)}",
+            f"- Fact Sales diperbarui  : {warehouse.get('updated_facts', 0)}",
+            f"- Total Fact Sales ditulis: {warehouse.get('facts_written', report.get('loaded_records', 0))}",
+            f"- Fact Return siap dimuat: {return_warehouse.get('eligible_facts', returns.get('validated', 0))}",
+            f"- Fact Return baru       : {return_warehouse.get('inserted_facts', 0)}",
+            f"- Fact Return diperbarui : {return_warehouse.get('updated_facts', 0)}",
+            f"- Total Fact Return ditulis: {return_warehouse.get('facts_written', returns.get('warehouse_written', 0))}",
+        ]
+    )
     if database_counts:
         lines.extend(["", "JUMLAH BARIS DALAM DATABASE"])
         for table in (
-            "raw.shopee_orders", "raw.tokopedia_transactions", "raw.website_transactions", "raw.offline_store_sales",
-            "raw.product_master", "raw.promo_master", "raw.return_events", "staging.stg_sales", "staging.stg_returns",
-            "warehouse.fact_sales", "warehouse.fact_returns",
+            "raw.shopee_orders",
+            "raw.tokopedia_transactions",
+            "raw.website_transactions",
+            "raw.offline_store_sales",
+            "raw.product_master",
+            "raw.promo_master",
+            "raw.return_events",
+            "staging.stg_sales",
+            "staging.stg_returns",
+            "warehouse.fact_sales",
+            "warehouse.fact_returns",
         ):
             lines.append(f"- {table:<34}: {database_counts.get(table, 'Belum direkam')}")
     if status == "FAILED":
@@ -364,9 +401,14 @@ def format_pipeline_report_html(report):
     conclusion = ""
     error = ""
     headings = {
-        "RINGKASAN RECORD", "RINCIAN PER SUMBER", "RAW LAYER",
-        "QUALITY CHECK — SALES", "QUALITY CHECK — RETURN", "STAGING LAYER",
-        "WAREHOUSE LAYER", "JUMLAH BARIS DALAM DATABASE",
+        "RINGKASAN RECORD",
+        "RINCIAN PER SUMBER",
+        "RAW LAYER",
+        "QUALITY CHECK — SALES",
+        "QUALITY CHECK — RETURN",
+        "STAGING LAYER",
+        "WAREHOUSE LAYER",
+        "JUMLAH BARIS DALAM DATABASE",
     }
     for line in lines[3:]:
         stripped = line.strip()
@@ -392,16 +434,20 @@ def format_pipeline_report_html(report):
         for row in rows:
             label, separator, value = row.partition(":")
             if kind == "sources":
-                normalized_rows.append({
-                    "label": label.strip() if separator else row,
-                    "parts": [part.strip() for part in value.split("|")] if separator else [],
-                    "value": value.strip(),
-                })
+                normalized_rows.append(
+                    {
+                        "label": label.strip() if separator else row,
+                        "parts": [part.strip() for part in value.split("|")] if separator else [],
+                        "value": value.strip(),
+                    }
+                )
             else:
-                normalized_rows.append({
-                    "label": label.strip() if separator else "",
-                    "value": value.strip() if separator else row,
-                })
+                normalized_rows.append(
+                    {
+                        "label": label.strip() if separator else "",
+                        "value": value.strip() if separator else row,
+                    }
+                )
         rendered_sections.append({"title": title, "kind": kind, "rows": normalized_rows})
 
     return _EMAIL_TEMPLATE_ENV.get_template("alerts.html").render(

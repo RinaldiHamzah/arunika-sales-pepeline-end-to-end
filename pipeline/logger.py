@@ -112,8 +112,9 @@ class _PrettyConsoleFormatter(_ApplicationTimeFormatter):
             if isinstance(source, dict)
         }
         channel_names = ("SHOPEE", "TOKOPEDIA", "WEBSITE", "OFFLINE_STORE")
-        sales_candidates = sum(int(source_metrics.get(name, {}).get("extracted_records", 0) or 0)
-                               for name in channel_names)
+        sales_candidates = sum(
+            int(source_metrics.get(name, {}).get("extracted_records", 0) or 0) for name in channel_names
+        )
         promo = auxiliary_sources.get("PROMO_MASTER", {})
         returns = auxiliary_sources.get("RETURN_EVENTS", {})
         product_candidate = int(source_metrics.get("PRODUCT_MASTER", {}).get("extracted_records", 0) or 0)
@@ -161,10 +162,12 @@ class _PrettyConsoleFormatter(_ApplicationTimeFormatter):
                     lines.append(
                         "- Master Promo: katalog {source_records} | valid katalog {catalog_valid} | baru/berubah {processed} | "
                         "ditolak {rejected} | duplikat {duplicates}{details}".format(
-                            source_records=source.get("source_records", 0), processed=source.get("processed", 0),
+                            source_records=source.get("source_records", 0),
+                            processed=source.get("processed", 0),
                             catalog_valid=source.get("catalog_validated", source.get("validated", 0)),
                             rejected=source.get("rejected", 0),
-                            duplicates=source.get("duplicates", 0), details=details,
+                            duplicates=source.get("duplicates", 0),
+                            details=details,
                         )
                     )
                 else:
@@ -184,9 +187,12 @@ class _PrettyConsoleFormatter(_ApplicationTimeFormatter):
                     lines.append(
                         "- Return: sumber {source_records} | berubah {processed} | valid {valid} | "
                         "ditolak {rejected} | duplikat {duplicates}{details}".format(
-                            source_records=source.get("source_records", 0), processed=source.get("processed", 0),
-                            valid=source.get("validated", 0), rejected=source.get("rejected", 0),
-                            duplicates=source.get("duplicates", 0), details=details,
+                            source_records=source.get("source_records", 0),
+                            processed=source.get("processed", 0),
+                            valid=source.get("validated", 0),
+                            rejected=source.get("rejected", 0),
+                            duplicates=source.get("duplicates", 0),
+                            details=details,
                         )
                     )
                 else:
@@ -203,15 +209,25 @@ class _PrettyConsoleFormatter(_ApplicationTimeFormatter):
             lines.append(
                 "- {name}: sumber {source_total} | kandidat {candidate} | valid {valid} | "
                 "ditolak {rejected} | duplikat dilewati {duplicates}{extra}".format(
-                    name=source_label, source_total=source.get("source_records", 0),
+                    name=source_label,
+                    source_total=source.get("source_records", 0),
                     candidate=candidate,
                     valid=source.get("validated_records", 0) if candidate else 0,
                     rejected=source.get("rejected_records", 0) if candidate else 0,
                     duplicates=source.get("duplicate_records", 0) if candidate else 0,
                     extra=(
-                        (f" | Raw ditambah {product_master['inserted_to_raw']}" if product_master.get("inserted_to_raw", 0) else "")
-                        + (f" | Dimensi Produk diproses {dimensions['products_processed']}" if dimensions.get("products_processed", 0) else "")
-                        if name == "PRODUCT_MASTER" else ""
+                        (
+                            f" | Raw ditambah {product_master['inserted_to_raw']}"
+                            if product_master.get("inserted_to_raw", 0)
+                            else ""
+                        )
+                        + (
+                            f" | Dimensi Produk diproses {dimensions['products_processed']}"
+                            if dimensions.get("products_processed", 0)
+                            else ""
+                        )
+                        if name == "PRODUCT_MASTER"
+                        else ""
                     ),
                 )
             )
@@ -261,10 +277,18 @@ class _PrettyConsoleFormatter(_ApplicationTimeFormatter):
                     details = self._field_counts(finding)
                     lines.append(f"- {label}: {count}" + (f" ({details})" if details else ""))
             finding_keys = (
-                "missing_value", "duplicate_business_key", "invalid_quantity", "invalid_price",
-                "invalid_status", "invalid_date", "unmapped_product", "type_cast_failure",
+                "missing_value",
+                "duplicate_business_key",
+                "invalid_quantity",
+                "invalid_price",
+                "invalid_status",
+                "invalid_date",
+                "unmapped_product",
+                "type_cast_failure",
             )
-            if not any(self._mapping(quality_staging.get(key)).get("total", 0) for key in finding_keys) and not quality_staging.get("warning_count", 0):
+            if not any(
+                self._mapping(quality_staging.get(key)).get("total", 0) for key in finding_keys
+            ) and not quality_staging.get("warning_count", 0):
                 lines.append("- Tidak ditemukan masalah pada aturan quality check yang dikonfigurasi.")
         else:
             lines.extend(["", "QUALITY CHECK — SALES", "- Tidak dijalankan karena tidak ada data baru atau perubahan."])
@@ -313,9 +337,9 @@ class _PrettyConsoleFormatter(_ApplicationTimeFormatter):
             for label, count in categories.items():
                 if count:
                     lines.append(f"- {label}: {count}")
-            lines.append("Rincian: " + " | ".join(
-                f"{reason}: {count}" for reason, count in sorted(return_reasons.items())
-            ))
+            lines.append(
+                "Rincian: " + " | ".join(f"{reason}: {count}" for reason, count in sorted(return_reasons.items()))
+            )
         elif returns.get("rejected", 0):
             lines.append("")
         lines.extend(

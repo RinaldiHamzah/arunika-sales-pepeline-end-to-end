@@ -57,7 +57,9 @@ def test_sample_data_generator_is_deterministic_and_etl_consistent(tmp_path):
     source_dir = tmp_path / "input"
     first_dir, second_dir = tmp_path / "first", tmp_path / "second"
     source_dir.mkdir()
-    shutil.copy2(Path(__file__).resolve().parents[1] / "data/source/product_master.csv", source_dir / "product_master.csv")
+    shutil.copy2(
+        Path(__file__).resolve().parents[1] / "data/source/product_master.csv", source_dir / "product_master.csv"
+    )
 
     generate(source_dir, first_dir)
     generate(source_dir, second_dir)

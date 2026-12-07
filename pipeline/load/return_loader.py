@@ -161,8 +161,7 @@ def load_return_staging(connection: Connection, run_id: UUID, source: ExtractedS
         key = (candidate["source_name"], candidate["return_id"], candidate["return_line_number"])
         by_event_key[key].append((candidate, raw))
     duplicate_keys = {
-        key for key, rows in by_event_key.items()
-        if len({_record_hash(candidate) for candidate, _ in rows}) > 1
+        key for key, rows in by_event_key.items() if len({_record_hash(candidate) for candidate, _ in rows}) > 1
     }
     # Duplikat identik diproses sekali; konflik tetap ditolak seluruh versinya.
     duplicates = sum(len(rows) - 1 for key, rows in by_event_key.items() if key not in duplicate_keys)
@@ -354,17 +353,26 @@ def load_return_staging(connection: Connection, run_id: UUID, source: ExtractedS
 
 def load_return_facts(connection: Connection, run_id: UUID) -> dict[str, int]:
     """Muat baris kanonis dari staging ke fact dan pisahkan insert/update."""
-    candidates = connection.execute(text("""
+    candidates = (
+        connection.execute(
+            text("""
         SELECT source_name, return_id, return_line_number
         FROM staging.stg_returns
         WHERE ingestion_run_id = :run_id AND is_valid
-    """), {"run_id": str(run_id)}).mappings().all()
+    """),
+            {"run_id": str(run_id)},
+        )
+        .mappings()
+        .all()
+    )
     if not candidates:
         return {"inserted": 0, "updated": 0, "total": 0}
     names = [row["source_name"] for row in candidates]
     ids = [row["return_id"] for row in candidates]
     lines = [row["return_line_number"] for row in candidates]
-    existing = connection.execute(text("""
+    existing = (
+        connection.execute(
+            text("""
         SELECT fact.source_name, fact.return_id, fact.return_line_number
         FROM warehouse.fact_returns AS fact
         JOIN unnest(CAST(:source_names AS VARCHAR[]), CAST(:return_ids AS TEXT[]),
@@ -373,12 +381,15 @@ def load_return_facts(connection: Connection, run_id: UUID) -> dict[str, int]:
           ON candidate.source_name = fact.source_name
          AND candidate.return_id = fact.return_id
          AND candidate.return_line_number = fact.return_line_number
-    """), {"source_names": names, "return_ids": ids, "line_numbers": lines}).mappings().all()
-    existing_keys = {
-        (row["source_name"], row["return_id"], row["return_line_number"])
-        for row in existing
-    }
-    result = connection.execute(text("""
+    """),
+            {"source_names": names, "return_ids": ids, "line_numbers": lines},
+        )
+        .mappings()
+        .all()
+    )
+    existing_keys = {(row["source_name"], row["return_id"], row["return_line_number"]) for row in existing}
+    result = connection.execute(
+        text("""
         INSERT INTO warehouse.fact_returns (
             source_name, return_id, return_line_number, source_order_id, source_line_number,
             return_date, return_reason, return_status, quantity_returned, refund_amount,
@@ -403,11 +414,12 @@ def load_return_facts(connection: Connection, run_id: UUID) -> dict[str, int]:
             ingestion_run_id = EXCLUDED.ingestion_run_id,
             updated_at = CURRENT_TIMESTAMP
         WHERE warehouse.fact_returns.source_record_hash IS DISTINCT FROM EXCLUDED.source_record_hash
-    """), {"run_id": str(run_id)})
+    """),
+        {"run_id": str(run_id)},
+    )
     total = max(result.rowcount, 0)
     inserted = sum(
-        (row["source_name"], row["return_id"], row["return_line_number"]) not in existing_keys
-        for row in candidates
+        (row["source_name"], row["return_id"], row["return_line_number"]) not in existing_keys for row in candidates
     )
     inserted = min(inserted, total)
     return {"inserted": inserted, "updated": max(0, total - inserted), "total": total}

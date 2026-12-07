@@ -220,7 +220,8 @@ def query_return_analytics(engine, start, end, channels, statuses, categories, b
     """
     with engine.connect() as connection:
         result = {
-            "by_status": connection.execute(text(f"""
+            "by_status": connection.execute(
+                text(f"""
                 SELECT r.return_status AS label, COUNT(*) AS events,
                        COALESCE(SUM(r.quantity_returned), 0) AS units,
                        COUNT(*) FILTER (WHERE r.refund_status = 'PROCESSED') AS refunded_events,
@@ -231,8 +232,13 @@ def query_return_analytics(engine, start, end, channels, statuses, categories, b
                 ORDER BY CASE r.return_status
                     WHEN 'PENDING' THEN 1 WHEN 'APPROVED' THEN 2
                     WHEN 'REJECTED' THEN 3 WHEN 'PROCESSED' THEN 4 ELSE 5 END
-            """), params).mappings().all(),
-            "by_refund_status": connection.execute(text(f"""
+            """),
+                params,
+            )
+            .mappings()
+            .all(),
+            "by_refund_status": connection.execute(
+                text(f"""
                 SELECT r.refund_status AS label, COUNT(*) AS events,
                        COALESCE(SUM(r.refund_amount) FILTER (WHERE r.refund_status = 'PROCESSED'), 0)
                            AS processed_refund_amount
@@ -241,8 +247,13 @@ def query_return_analytics(engine, start, end, channels, statuses, categories, b
                 ORDER BY CASE r.refund_status
                     WHEN 'PENDING' THEN 1 WHEN 'PROCESSED' THEN 2
                     WHEN 'FAILED' THEN 3 WHEN 'NOT_APPLICABLE' THEN 4 ELSE 5 END
-            """), params).mappings().all(),
-            "by_channel": connection.execute(text(f"""
+            """),
+                params,
+            )
+            .mappings()
+            .all(),
+            "by_channel": connection.execute(
+                text(f"""
                 SELECT c.channel_name AS label, COUNT(*) AS events,
                        COALESCE(SUM(r.quantity_returned), 0) AS units,
                        COUNT(*) FILTER (WHERE r.return_status = 'PENDING') AS pending_events,
@@ -251,16 +262,26 @@ def query_return_analytics(engine, start, end, channels, statuses, categories, b
                            AS processed_refund_amount
                 {source} WHERE {where}
                 GROUP BY c.channel_name ORDER BY events DESC, label
-            """), params).mappings().all(),
-            "by_reason": connection.execute(text(f"""
+            """),
+                params,
+            )
+            .mappings()
+            .all(),
+            "by_reason": connection.execute(
+                text(f"""
                 SELECT r.return_reason AS label, COUNT(*) AS events,
                        COALESCE(SUM(r.quantity_returned), 0) AS units,
                        COALESCE(SUM(r.refund_amount) FILTER (WHERE r.refund_status = 'PROCESSED'), 0)
                            AS processed_refund_amount
                 {source} WHERE {where}
                 GROUP BY r.return_reason ORDER BY events DESC, label LIMIT 10
-            """), params).mappings().all(),
-            "monthly": connection.execute(text(f"""
+            """),
+                params,
+            )
+            .mappings()
+            .all(),
+            "monthly": connection.execute(
+                text(f"""
                 SELECT TO_CHAR(r.return_date, 'YYYY-MM') AS label, COUNT(*) AS events,
                        COALESCE(SUM(r.quantity_returned), 0) AS units,
                        COALESCE(SUM(r.refund_amount) FILTER (WHERE r.refund_status = 'PROCESSED'), 0)
@@ -268,15 +289,24 @@ def query_return_analytics(engine, start, end, channels, statuses, categories, b
                 {source} WHERE {where}
                 GROUP BY DATE_TRUNC('month', r.return_date), TO_CHAR(r.return_date, 'YYYY-MM')
                 ORDER BY DATE_TRUNC('month', r.return_date)
-            """), params).mappings().all(),
-            "rows": connection.execute(text(f"""
+            """),
+                params,
+            )
+            .mappings()
+            .all(),
+            "rows": connection.execute(
+                text(f"""
                 SELECT r.return_date, r.return_id, r.return_line_number,
                        c.channel_name, r.source_order_id AS order_id, r.source_line_number,
                        p.sku AS product_id, p.product_name, r.return_status,
                        r.return_reason, r.quantity_returned, r.refund_status, r.refund_amount
                 {source} WHERE {where}
                 ORDER BY r.return_date DESC, r.return_id, r.return_line_number
-            """), params).mappings().all(),
+            """),
+                params,
+            )
+            .mappings()
+            .all(),
         }
     return {name: serializable(rows) for name, rows in result.items()}
 

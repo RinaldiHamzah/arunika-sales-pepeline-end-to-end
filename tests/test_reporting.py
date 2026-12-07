@@ -47,28 +47,75 @@ def test_pipeline_log_includes_auxiliary_and_cumulative_database_counts():
         "raw": {},
         "warehouse": {},
         "auxiliary_sources": [
-                {"source_name": "PROMO_MASTER", "source_records": 12, "processed": 12,
-                 "validated": 12, "raw_inserted": 12, "warehouse_written": 12,
-                 "promo_codes_checked": 187, "promo_codes_matched": 187},
-            {"source_name": "RETURN_EVENTS", "source_records": 100, "processed": 100, "validated": 100,
-             "raw_inserted": 100, "staging_written": 100, "warehouse_written": 100},
+            {
+                "source_name": "PROMO_MASTER",
+                "source_records": 12,
+                "processed": 12,
+                "validated": 12,
+                "raw_inserted": 12,
+                "warehouse_written": 12,
+                "promo_codes_checked": 187,
+                "promo_codes_matched": 187,
+            },
+            {
+                "source_name": "RETURN_EVENTS",
+                "source_records": 100,
+                "processed": 100,
+                "validated": 100,
+                "raw_inserted": 100,
+                "staging_written": 100,
+                "warehouse_written": 100,
+            },
         ],
-        "database_table_counts": {"raw.promo_master": 12, "raw.return_events": 100,
-                                  "staging.stg_returns": 100, "warehouse.fact_returns": 100},
-        "return_warehouse": {"eligible_facts": 100, "inserted_facts": 100,
-                             "updated_facts": 0, "facts_written": 100},
+        "database_table_counts": {
+            "raw.promo_master": 12,
+            "raw.return_events": 100,
+            "staging.stg_returns": 100,
+            "warehouse.fact_returns": 100,
+        },
+        "return_warehouse": {"eligible_facts": 100, "inserted_facts": 100, "updated_facts": 0, "facts_written": 100},
     }
     source_metrics = [
-        {"source_name": "SHOPEE", "source_records": 120, "extracted_records": 120,
-         "validated_records": 112, "rejected_records": 7, "duplicate_records": 1},
-        {"source_name": "TOKOPEDIA", "source_records": 120, "extracted_records": 120,
-         "validated_records": 112, "rejected_records": 7, "duplicate_records": 1},
-        {"source_name": "WEBSITE", "source_records": 120, "extracted_records": 120,
-         "validated_records": 112, "rejected_records": 7, "duplicate_records": 1},
-        {"source_name": "OFFLINE_STORE", "source_records": 120, "extracted_records": 120,
-         "validated_records": 112, "rejected_records": 7, "duplicate_records": 1},
-        {"source_name": "PRODUCT_MASTER", "source_records": 20, "extracted_records": 20,
-         "validated_records": 20, "rejected_records": 0, "duplicate_records": 0},
+        {
+            "source_name": "SHOPEE",
+            "source_records": 120,
+            "extracted_records": 120,
+            "validated_records": 112,
+            "rejected_records": 7,
+            "duplicate_records": 1,
+        },
+        {
+            "source_name": "TOKOPEDIA",
+            "source_records": 120,
+            "extracted_records": 120,
+            "validated_records": 112,
+            "rejected_records": 7,
+            "duplicate_records": 1,
+        },
+        {
+            "source_name": "WEBSITE",
+            "source_records": 120,
+            "extracted_records": 120,
+            "validated_records": 112,
+            "rejected_records": 7,
+            "duplicate_records": 1,
+        },
+        {
+            "source_name": "OFFLINE_STORE",
+            "source_records": 120,
+            "extracted_records": 120,
+            "validated_records": 112,
+            "rejected_records": 7,
+            "duplicate_records": 1,
+        },
+        {
+            "source_name": "PRODUCT_MASTER",
+            "source_records": 20,
+            "extracted_records": 20,
+            "validated_records": 20,
+            "rejected_records": 0,
+            "duplicate_records": 0,
+        },
     ]
     record = SimpleNamespace(
         report_summary=report_summary,
@@ -106,17 +153,30 @@ def test_pipeline_log_includes_auxiliary_and_cumulative_database_counts():
 def test_pipeline_log_totals_only_include_product_rows_processed_in_current_run():
     record = SimpleNamespace(
         report_summary={
-            "auxiliary_sources": [{
-                "source_name": "PROMO_MASTER", "source_records": 24, "processed": 24,
-                "validated": 12, "duplicates": 12, "catalog_validated": 12,
-            }],
+            "auxiliary_sources": [
+                {
+                    "source_name": "PROMO_MASTER",
+                    "source_records": 24,
+                    "processed": 24,
+                    "validated": 12,
+                    "duplicates": 12,
+                    "catalog_validated": 12,
+                }
+            ],
             "database_table_counts": {},
         },
-        source_metrics=[{
-            "source_name": "PRODUCT_MASTER", "source_records": 20, "extracted_records": 0,
-            "validated_records": 20, "rejected_records": 0, "duplicate_records": 0,
-        }],
-        status="SUCCESS", loaded_records=0,
+        source_metrics=[
+            {
+                "source_name": "PRODUCT_MASTER",
+                "source_records": 20,
+                "extracted_records": 0,
+                "validated_records": 20,
+                "rejected_records": 0,
+                "duplicate_records": 0,
+            }
+        ],
+        status="SUCCESS",
+        loaded_records=0,
     )
 
     output = _PrettyConsoleFormatter()._format_pipeline_completion(record)
@@ -150,9 +210,21 @@ def test_auxiliary_summary_preserves_scope_and_noop_metrics():
 def test_auxiliary_summary_records_return_work_without_sales():
     returns = source([{}, {}, {}, {}], "RETURN_EVENTS")
     delta = source([{}, {}, {}], "RETURN_EVENTS")
-    result = auxiliary_source_summary([], [], {}, returns, delta,
-        return_result={"staged": 1, "loaded": 1, "valid": 1, "rejected": 1, "duplicates": 1,
-                       "rejection_reasons": {"bad order": 1}})[0]
+    result = auxiliary_source_summary(
+        [],
+        [],
+        {},
+        returns,
+        delta,
+        return_result={
+            "staged": 1,
+            "loaded": 1,
+            "valid": 1,
+            "rejected": 1,
+            "duplicates": 1,
+            "rejection_reasons": {"bad order": 1},
+        },
+    )[0]
     assert result["raw_inserted"] == 3
     assert result["unchanged"] == 1
     assert result["warehouse_written"] == 1
@@ -165,15 +237,25 @@ def test_auxiliary_summary_records_return_work_without_sales():
 def test_return_quality_log_shows_rejection_reasons():
     record = SimpleNamespace(
         report_summary={
-            "auxiliary_sources": [{
-                "source_name": "RETURN_EVENTS", "source_records": 3, "processed": 3,
-                "unchanged": 0, "validated": 2, "rejected": 1, "duplicates": 0,
-                "staging_written": 2, "warehouse_written": 2,
-                "rejection_reasons": {"Baris penjualan asal tidak ditemukan": 1},
-            }],
+            "auxiliary_sources": [
+                {
+                    "source_name": "RETURN_EVENTS",
+                    "source_records": 3,
+                    "processed": 3,
+                    "unchanged": 0,
+                    "validated": 2,
+                    "rejected": 1,
+                    "duplicates": 0,
+                    "staging_written": 2,
+                    "warehouse_written": 2,
+                    "rejection_reasons": {"Baris penjualan asal tidak ditemukan": 1},
+                }
+            ],
             "return_warehouse": {"eligible_facts": 2, "inserted_facts": 2, "facts_written": 2},
         },
-        source_metrics=[], status="SUCCESS", outcome_message="done",
+        source_metrics=[],
+        status="SUCCESS",
+        outcome_message="done",
     )
 
     output = _PrettyConsoleFormatter()._format_pipeline_completion(record)
@@ -187,20 +269,49 @@ def test_return_quality_log_shows_rejection_reasons():
 
 def test_return_quality_log_matches_sales_on_incremental_noop():
     record = SimpleNamespace(
-        report_summary={"auxiliary_sources": [
-            {"source_name": "PROMO_MASTER", "source_records": 12, "processed": 0,
-             "catalog_checked": 0, "catalog_validated": 0, "validated": 0,
-             "rejected": 0, "duplicates": 0, "raw_inserted": 0, "warehouse_written": 0},
-            {"source_name": "RETURN_EVENTS", "source_records": 100, "processed": 0,
-             "unchanged": 100, "validated": 0, "rejected": 0, "duplicates": 0,
-             "raw_inserted": 0, "staging_written": 0, "warehouse_written": 0,
-             "rejection_reasons": {}},
-        ], "raw": {"product_master": {"new_or_changed": 0, "inserted_to_raw": 0, "total_in_raw": 20}},
-            "dimensions": {"products_processed": 0}},
-        source_metrics=[{"source_name": "PRODUCT_MASTER", "source_records": 20,
-                         "extracted_records": 0, "validated_records": 0,
-                         "rejected_records": 0, "duplicate_records": 0}],
-        status="SUCCESS", outcome_message="done",
+        report_summary={
+            "auxiliary_sources": [
+                {
+                    "source_name": "PROMO_MASTER",
+                    "source_records": 12,
+                    "processed": 0,
+                    "catalog_checked": 0,
+                    "catalog_validated": 0,
+                    "validated": 0,
+                    "rejected": 0,
+                    "duplicates": 0,
+                    "raw_inserted": 0,
+                    "warehouse_written": 0,
+                },
+                {
+                    "source_name": "RETURN_EVENTS",
+                    "source_records": 100,
+                    "processed": 0,
+                    "unchanged": 100,
+                    "validated": 0,
+                    "rejected": 0,
+                    "duplicates": 0,
+                    "raw_inserted": 0,
+                    "staging_written": 0,
+                    "warehouse_written": 0,
+                    "rejection_reasons": {},
+                },
+            ],
+            "raw": {"product_master": {"new_or_changed": 0, "inserted_to_raw": 0, "total_in_raw": 20}},
+            "dimensions": {"products_processed": 0},
+        },
+        source_metrics=[
+            {
+                "source_name": "PRODUCT_MASTER",
+                "source_records": 20,
+                "extracted_records": 0,
+                "validated_records": 0,
+                "rejected_records": 0,
+                "duplicate_records": 0,
+            }
+        ],
+        status="SUCCESS",
+        outcome_message="done",
     )
 
     output = _PrettyConsoleFormatter()._format_pipeline_completion(record)
@@ -222,13 +333,23 @@ def test_promo_report_counts_only_new_rows_not_full_changed_catalog():
     catalog = source([{"promo_code": f"P{i}"} for i in range(22)], "PROMO_MASTER")
     delta = source([{"promo_code": f"NEW{i}"} for i in range(12)], "PROMO_MASTER")
     returns = source([], "RETURN_EVENTS")
-    metrics = {"PROMO_MASTER": {
-        "valid": 12, "duplicates": 10, "catalog_checked": 22,
-        "catalog_validated": 12, "promo_codes_checked": 0, "promo_codes_matched": 0,
-    }}
+    metrics = {
+        "PROMO_MASTER": {
+            "valid": 12,
+            "duplicates": 10,
+            "catalog_checked": 22,
+            "catalog_validated": 12,
+            "promo_codes_checked": 0,
+            "promo_codes_matched": 0,
+        }
+    }
 
     summary = auxiliary_source_summary(
-        [catalog], [delta], metrics, returns, returns,
+        [catalog],
+        [delta],
+        metrics,
+        returns,
+        returns,
     )[0]
 
     assert summary["source_records"] == 22
@@ -422,17 +543,27 @@ def test_outcome_message_summarizes_all_sources_and_both_warehouse_facts():
 @pytest.mark.parametrize(
     ("source_metrics", "auxiliary_sources", "dimensions", "expected"),
     [
-        ([{"source_name": "PRODUCT_MASTER", "extracted_records": 2}], [],
-         {"products_processed": 2, "promotions_processed": 0}, "2 Master Produk"),
-        ([], [{"source_name": "PROMO_MASTER", "processed": 3}],
-         {"products_processed": 0, "promotions_processed": 3}, "3 Master Promo"),
-        ([], [{"source_name": "RETURN_EVENTS", "processed": 4, "warehouse_written": 4}],
-         {"products_processed": 0, "promotions_processed": 0}, "4 Return"),
+        (
+            [{"source_name": "PRODUCT_MASTER", "extracted_records": 2}],
+            [],
+            {"products_processed": 2, "promotions_processed": 0},
+            "2 Master Produk",
+        ),
+        (
+            [],
+            [{"source_name": "PROMO_MASTER", "processed": 3}],
+            {"products_processed": 0, "promotions_processed": 3},
+            "3 Master Promo",
+        ),
+        (
+            [],
+            [{"source_name": "RETURN_EVENTS", "processed": 4, "warehouse_written": 4}],
+            {"products_processed": 0, "promotions_processed": 0},
+            "4 Return",
+        ),
     ],
 )
-def test_outcome_message_recognizes_auxiliary_only_changes(
-    source_metrics, auxiliary_sources, dimensions, expected
-):
+def test_outcome_message_recognizes_auxiliary_only_changes(source_metrics, auxiliary_sources, dimensions, expected):
     report = {
         "status": "SUCCESS",
         "extracted_records": 0,
@@ -456,11 +587,19 @@ def test_report_includes_return_event_counts_when_present():
             "status": "SUCCESS",
             "report_summary": {
                 "raw": {},
-                "auxiliary_sources": [{
-                    "source_name": "RETURN_EVENTS", "source_records": 4, "processed": 4,
-                    "validated": 3, "rejected": 1, "duplicates": 0,
-                    "raw_inserted": 4, "staging_written": 3, "warehouse_written": 3,
-                }],
+                "auxiliary_sources": [
+                    {
+                        "source_name": "RETURN_EVENTS",
+                        "source_records": 4,
+                        "processed": 4,
+                        "validated": 3,
+                        "rejected": 1,
+                        "duplicates": 0,
+                        "raw_inserted": 4,
+                        "staging_written": 3,
+                        "warehouse_written": 3,
+                    }
+                ],
             },
         }
     )
@@ -551,8 +690,14 @@ def test_sales_quality_report_explicitly_says_when_checked_rows_have_no_findings
         **{
             key: {"total": 0, "by_field": {}}
             for key in (
-                "missing_value", "duplicate_business_key", "invalid_quantity", "invalid_price",
-                "invalid_status", "invalid_date", "unmapped_product", "type_cast_failure",
+                "missing_value",
+                "duplicate_business_key",
+                "invalid_quantity",
+                "invalid_price",
+                "invalid_status",
+                "invalid_date",
+                "unmapped_product",
+                "type_cast_failure",
             )
         },
     }
@@ -562,9 +707,7 @@ def test_sales_quality_report_explicitly_says_when_checked_rows_have_no_findings
     }
 
     email_body = format_pipeline_report(report)
-    log_record = SimpleNamespace(
-        report_summary=report["report_summary"], source_metrics=[], status="SUCCESS"
-    )
+    log_record = SimpleNamespace(report_summary=report["report_summary"], source_metrics=[], status="SUCCESS")
     log_body = _PrettyConsoleFormatter()._format_pipeline_completion(log_record)
 
     assert "Diperiksa: 2 | valid: 2 | ditolak: 0 | duplikat: 0 | peringatan: 0" in email_body
@@ -579,8 +722,14 @@ def test_quality_summary_scopes_unchanged_product_master_out_of_run_totals():
         rejected=pd.DataFrame(columns=["source_row_number"]),
         duplicates=pd.DataFrame(columns=["source_row_number"]),
         issues=pd.DataFrame(columns=["source_row_number", "severity", "rule", "field"]),
-        summary={"source": "product", "extracted_records": 2, "valid_records": 2,
-                 "invalid_records": 0, "duplicate_records": 0, "warning_count": 0},
+        summary={
+            "source": "product",
+            "extracted_records": 2,
+            "valid_records": 2,
+            "invalid_records": 0,
+            "duplicate_records": 0,
+            "warning_count": 0,
+        },
     )
 
     summary = quality_staging_summary(

@@ -353,9 +353,9 @@ def build_channel(source_dir: Path, channel: dict, products: list[dict], custome
         promotion = (
             None if order_index == 0 or status != "COMPLETED" else promotion_for_order(order_date, order_index, gross)
         )
-        line_discounts = allocate_discount(promotion[1], order_rows) if promotion else [
-            Decimal("0.00")
-        ] * len(order_rows)
+        line_discounts = (
+            allocate_discount(promotion[1], order_rows) if promotion else [Decimal("0.00")] * len(order_rows)
+        )
 
         for line_index, row in enumerate(order_rows):
             row["promo_code"] = promotion[0] if promotion else ""

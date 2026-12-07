@@ -13,9 +13,7 @@ from pipeline.promotions import PROMO_MASTER_COLUMNS
 from pipeline.returns import RETURN_COLUMNS, RETURN_SOURCE_FILE
 from pipeline.validation.contracts import RAW_COLUMNS, SOURCE_SPECS, required_raw_columns
 
-SOURCE_DIR = Path(
-    os.getenv("PIPELINE_SOURCE_DIR", str(Path(__file__).resolve().parents[2] / "data" / "source"))
-)
+SOURCE_DIR = Path(os.getenv("PIPELINE_SOURCE_DIR", str(Path(__file__).resolve().parents[2] / "data" / "source")))
 SOURCE_FILES = {
     "shopee": "shopee.csv",
     "tokopedia": "tokopedia.csv",
@@ -104,7 +102,8 @@ def append_csv_batch(source_key: str, payload: bytes, mode: str = "append") -> i
             keys = (spec["order_id"], spec["line_number"])
         else:
             keys = {
-                "product": ("sku",), "promo_master": ("promo_code",),
+                "product": ("sku",),
+                "promo_master": ("promo_code",),
                 "returns": ("source_name", "return_id", "return_line_number"),
             }[source_key]
 
@@ -116,7 +115,13 @@ def append_csv_batch(source_key: str, payload: bytes, mode: str = "append") -> i
                     value = value.upper()
                 if column == "source_name" and value == "OFFLINE":
                     value = "OFFLINE_STORE"
-                if column in {"order_line_id", "item_sequence", "line_item_no", "receipt_line_no", "return_line_number"}:
+                if column in {
+                    "order_line_id",
+                    "item_sequence",
+                    "line_item_no",
+                    "receipt_line_no",
+                    "return_line_number",
+                }:
                     if value.isdecimal() and int(value) > 0:
                         value = str(int(value))
                     elif strict:

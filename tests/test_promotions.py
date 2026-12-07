@@ -11,8 +11,13 @@ from pipeline.validation.contracts import SOURCE_SPECS
 def _source(name, path, records):
     frame = pd.DataFrame(records, dtype="string")
     return ExtractedSource(
-        name.upper(), f"raw.{name}", Path(path), "CSV", frame,
-        {column: column for column in frame.columns}, source_records=len(frame),
+        name.upper(),
+        f"raw.{name}",
+        Path(path),
+        "CSV",
+        frame,
+        {column: column for column in frame.columns},
+        source_records=len(frame),
     )
 
 
@@ -28,8 +33,12 @@ def _master_file(tmp_path):
 def _shopee_row(order="ORDER-1", line="1", *, qty="1", price="100", discount="0", code=""):
     spec = SOURCE_SPECS["shopee"]
     columns = list(spec.values()) + ["discount_amount", "promo_code"]
-    return dict(zip(columns, [order, line, "2026-06-01", "Serum", qty, price, "A", "Jakarta", "COD",
-                              "completed", discount, code]))
+    return dict(
+        zip(
+            columns,
+            [order, line, "2026-06-01", "Serum", qty, price, "A", "Jakarta", "COD", "completed", discount, code],
+        )
+    )
 
 
 def test_promo_master_deduplicates_identical_rows_and_rejects_conflicts(tmp_path):
@@ -76,16 +85,34 @@ def test_promo_raw_delta_keeps_only_new_or_changed_catalog_rows(tmp_path):
 
 def test_each_channel_row_carries_its_own_allocated_discount(tmp_path):
     promos = _master_file(tmp_path)
-    shopee = _source("shopee", tmp_path / "shopee.csv", [
-        _shopee_row(line="1", price="30", discount="3.00", code="new15"),
-        _shopee_row(line="2", price="70", discount="7.00", code="NEW15"),
-    ])
-    tokopedia = _source("tokopedia", tmp_path / "tokopedia.csv", [{
-        "transaction_id": "ORDER-1", "item_sequence": "1", "transaction_date": "01/06/2026",
-        "item_name": "Powder", "quantity": "1", "price": "100", "buyer_name": "B",
-        "city": "Jakarta", "payment": "COD", "status": "completed",
-        "discount_amount": "0", "promo_code": "",
-    }])
+    shopee = _source(
+        "shopee",
+        tmp_path / "shopee.csv",
+        [
+            _shopee_row(line="1", price="30", discount="3.00", code="new15"),
+            _shopee_row(line="2", price="70", discount="7.00", code="NEW15"),
+        ],
+    )
+    tokopedia = _source(
+        "tokopedia",
+        tmp_path / "tokopedia.csv",
+        [
+            {
+                "transaction_id": "ORDER-1",
+                "item_sequence": "1",
+                "transaction_date": "01/06/2026",
+                "item_name": "Powder",
+                "quantity": "1",
+                "price": "100",
+                "buyer_name": "B",
+                "city": "Jakarta",
+                "payment": "COD",
+                "status": "completed",
+                "discount_amount": "0",
+                "promo_code": "",
+            }
+        ],
+    )
 
     metrics = {}
     enriched, master = apply_channel_promotions([shopee, tokopedia], promos, metrics=metrics)
@@ -148,12 +175,14 @@ def test_retired_order_promotion_table_is_absent_from_bootstrap_schema():
 def test_email_report_does_not_treat_channel_promo_as_separate_source(tmp_path):
     from pipeline.alerts import format_pipeline_report
 
-    body = format_pipeline_report({
-        "status": "SUCCESS",
-        "report_summary": {
-            "raw": {},
-            "auxiliary_sources": [{"source_name": "PROMO_MASTER", "source_records": 1, "validated": 1}],
-        },
-    })
+    body = format_pipeline_report(
+        {
+            "status": "SUCCESS",
+            "report_summary": {
+                "raw": {},
+                "auxiliary_sources": [{"source_name": "PROMO_MASTER", "source_records": 1, "validated": 1}],
+            },
+        }
+    )
     assert "- Master Promo:" in body
     assert "ORDER PROMOTION" not in body
